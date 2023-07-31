@@ -73,6 +73,7 @@
 #define IARM_BUS_NETSRVMGR_API_stopConnectivityMonitoring "stopConnectivityMonitoring"
 #define IARM_BUS_NETSRVMGR_API_isAvailable "isAvailable"
 #define IARM_BUS_NETSRVMGR_API_getPublicIP "getPublicIP"
+#define IARM_BUS_NETSRVMGR_API_configurePNI "configurePNI"
 
 typedef enum _NetworkManager_MoCA_EventId_t {
         IARM_BUS_NETWORK_MANAGER_MOCA_TELEMETRY_LOG=20,
@@ -170,6 +171,11 @@ typedef struct
     unsigned char size;
     char          endpoints[5][512];
 } IARM_BUS_NetSrvMgr_Iface_TestEndpoints_t;
+
+typedef struct
+{
+    bool disableConnectivityTest;
+} IARM_BUS_NetSrvMgr_configurePNI_t;
 
 typedef struct
 {

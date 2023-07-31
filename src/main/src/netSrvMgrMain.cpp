@@ -125,6 +125,7 @@ static IARM_Result_t getInternetConnectionState(void *arg);
 static IARM_Result_t startConnectivityMonitoring(void *arg);
 static IARM_Result_t stopConnectivityMonitoring(void *arg);
 static IARM_Result_t isAvailable(void *arg);
+static IARM_Result_t configurePNI(void *arg);
 #ifdef ENABLE_STUN_CLIENT
 static IARM_Result_t getPublicIP(void* arg);
 #endif
@@ -640,6 +641,7 @@ int main(int argc, char *argv[])
     IARM_Bus_RegisterCall(IARM_BUS_NETSRVMGR_API_startConnectivityMonitoring, startConnectivityMonitoring);
     IARM_Bus_RegisterCall(IARM_BUS_NETSRVMGR_API_stopConnectivityMonitoring, stopConnectivityMonitoring);
     IARM_Bus_RegisterCall(IARM_BUS_NETSRVMGR_API_isAvailable, isAvailable);
+    IARM_Bus_RegisterCall(IARM_BUS_NETSRVMGR_API_configurePNI, configurePNI);
 #ifdef ENABLE_STUN_CLIENT
     IARM_Bus_RegisterCall(IARM_BUS_NETSRVMGR_API_getPublicIP, getPublicIP);
 #endif
@@ -1282,6 +1284,18 @@ IARM_Result_t isConnectedToInternet(void *arg)
     bool connectivity = testInternetConnectivity(timeout_ms);
     LOG_INFO("test_connectivity: : %s", connectivity ? "PASS" : "FAIL");
     *((bool*) arg) = connectivity;
+    if (access("/opt/mytest/3.txt", F_OK) != -1)
+    {
+      IARM_BUS_NetSrvMgr_configurePNI_t param;
+      param.disableConnectivityTest = true;
+      configurePNI((void*)&param);
+    }
+    if (access("/opt/mytest/4.txt", F_OK) != -1)
+    {
+      IARM_BUS_NetSrvMgr_configurePNI_t param;
+      param.disableConnectivityTest = false;
+      configurePNI((void*)&param);
+    }
     return IARM_RESULT_SUCCESS;
 }
 
@@ -1366,6 +1380,32 @@ IARM_Result_t isAvailable(void *arg)
     LOG_INFO("[%s] IARM_BUS_NETSRVMGR_API_isAvailable is called", MODULE_NAME);
     return IARM_RESULT_SUCCESS;
 }
+
+IARM_Result_t configurePNI(void *arg)
+{
+    LOG_ENTRY_EXIT;
+    IARM_Result_t ret = IARM_RESULT_SUCCESS;
+    IARM_BUS_NetSrvMgr_configurePNI_t *param = (IARM_BUS_NetSrvMgr_configurePNI_t *)arg;
+
+    LOG_INFO("Configuring PNI test connectivity to : [%d]", param->disableConnectivityTest);
+    /* PNI controller will not perform connectivity test if this file is present */
+    if (true == param->disableConnectivityTest) {
+      FILE* fp = NULL;
+      fp = fopen("/tmp/disable_pni_connectivity_test", "w");
+      if (NULL != fp) {
+        fclose(fp);
+      }
+      else {
+        LOG_ERR("Error in creating /tmp/disable_pni_connectivity_test file");
+      }
+    }
+    else {
+      unlink("/tmp/disable_pni_connectivity_test");
+    }
+    launch_pni_controller();
+    return IARM_RESULT_SUCCESS;
+}
+
 #ifdef ENABLE_STUN_CLIENT
 IARM_Result_t getPublicIP(void *arg)
 {

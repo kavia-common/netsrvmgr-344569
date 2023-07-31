@@ -132,7 +132,7 @@ configure_interface()
         [ -n "$pid_ll_services" ] && kill "$pid_ll_services"    # kill any previously started instance
         restart_link_local_services "$1" & pid_ll_services="$!" # restart link local services in background
     fi
-    [ "$PNI_ENABLED" != "true" ] || [ "$CONFIG_DISABLE_CONNECTIVITY_TEST" == "true" ] || test_connectivity "$1" 2000 15
+    [ "$PNI_ENABLED" != "true" ] || [ "$CONFIG_DISABLE_CONNECTIVITY_TEST" == "true" ] || [ -f "/tmp/disable_pni_connectivity_test" ] || test_connectivity "$1" 2000 15
 }
 
 restart_link_local_services()
