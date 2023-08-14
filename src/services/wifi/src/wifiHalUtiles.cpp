@@ -2338,6 +2338,10 @@ void doLnFBackoff()
         LOG_INFO( "[%s] last requested backoff = %fs, elapsed after last lnf server contact = %fs, waiting for remaining %fs",
                 MODULE_NAME, last_laf_status.backoff, seconds_elapsed_after_last_lnf_server_contact, seconds_remaining_to_wait);
 #if defined(ENABLE_XCAM_SUPPORT)
+#ifdef USE_TELEMETRY_2_0
+        telemetry_event_d("LnfElapsed_split", seconds_elapsed_after_last_lnf_server_contact);
+#endif // #ifdef USE_TELEMETRY_2_0
+
         usleep (seconds_remaining_to_wait * 1000000); // wait out the remainder of the requested backoff period
 #else
        do
@@ -2433,6 +2437,9 @@ bool triggerLostFound(LAF_REQUEST_TYPE lafRequestType)
 
             if(err != 0) {
                 LOG_ERR("[%s] Error in lost and found client, error code %d", MODULE_NAME, err );
+#ifdef USE_TELEMETRY_2_0
+                telemetry_event_d("WIFIV_ERR_lnf_client", 1);
+#endif // #ifdef USE_TELEMETRY_2_0
                 bRet=false;
             }
             if(!bAutoSwitchToPrivateEnabled)
