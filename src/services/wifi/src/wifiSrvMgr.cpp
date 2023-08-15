@@ -98,6 +98,9 @@ pthread_mutex_t wifiScanLock = PTHREAD_MUTEX_INITIALIZER;
 wifi_telemetry_ops_t wifi_telemetry_ops;
 #endif // #ifdef USE_TELEMETRY_2_0
 
+extern void set_WiFiStatusCode( WiFiStatusCode_t status);
+extern pthread_cond_t condGo;
+
 WiFiNetworkMgr::WiFiNetworkMgr() {}
 WiFiNetworkMgr::~WiFiNetworkMgr() { }
 
@@ -474,6 +477,7 @@ int  WiFiNetworkMgr::Start()
     LOG_ENTRY_EXIT;
 
     bool retVal=false;
+    WiFiStatusCode_t status = WIFI_DISCONNECTED;
 
 #ifdef ENABLE_RTMESSAGE
     rtConnection_init();
@@ -492,6 +496,15 @@ int  WiFiNetworkMgr::Start()
 
     if(wifi_init() == RETURN_OK) {
         LOG_INFO("[%s] Successfully wifi_init() done", MODULE_NAME);
+        status = getWpaStatus();
+        if(WIFI_CONNECTED == status)
+        {
+            set_WiFiStatusCode(status);
+            if(0 == pthread_cond_signal(&condGo)) {
+                LOG_INFO("[%s] Signalling wifiStatusMonitorThread", MODULE_NAME );
+            }
+        }
+
     } else  {
         LOG_ERR("[%s] Failed in wifi_init(). ", MODULE_NAME);
     }

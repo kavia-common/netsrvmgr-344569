@@ -458,7 +458,7 @@ bool getMfrData(GString* mfrDataStr,mfrSerializedType_t mfrType)
 }
 #endif
 
-static void set_WiFiStatusCode( WiFiStatusCode_t status)
+void set_WiFiStatusCode( WiFiStatusCode_t status)
 {
     pthread_mutex_lock(&wifiStatusLock);
     if(gWifiAdopterStatus != status)
