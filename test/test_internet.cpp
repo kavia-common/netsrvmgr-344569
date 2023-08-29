@@ -144,16 +144,17 @@ static void _isConnectedToInternet()
 {
 #ifdef ENABLE_IARM
     IARM_Result_t retVal = IARM_RESULT_SUCCESS;
-    bool isconnected = false;
+    IARM_BUS_NetSrvMgr_isConnectedInternet_t param;
+    param.isconnected = false;
 
     printf("[%s] Entering...\r\n", __FUNCTION__);
 
-    retVal = IARM_Bus_Call(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_NETSRVMGR_API_isConnectedToInternet, (void *)&isconnected, sizeof(isconnected));
+    retVal = IARM_Bus_Call(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_NETSRVMGR_API_isConnectedToInternet, (void *)&param, sizeof(param));
 
     printf("\n***********************************");
-    printf("\n \"%s\", status: \"%s\"", IARM_BUS_NETSRVMGR_API_isConnectedToInternet, ((retVal == IARM_RESULT_SUCCESS && isconnected)?"true":"false"));
+    printf("\n \"%s\", status: \"%s\"", IARM_BUS_NETSRVMGR_API_isConnectedToInternet, ((retVal == IARM_RESULT_SUCCESS && param.isconnected)?"true":"false"));
     printf("\n***********************************\n");
-    printf("%s \n", (isconnected)?"Connected to internet.":"Not connected to internet.");
+    printf("%s \n", (param.isconnected)?"Connected to internet.":"Not connected to internet.");
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
 }

@@ -172,6 +172,13 @@ typedef struct
     char          endpoints[5][512];
 } IARM_BUS_NetSrvMgr_Iface_TestEndpoints_t;
 
+typedef enum _NetworkManager_IPRESOLVE_ErrorCode_t
+{
+    NSM_IPRESOLVE_WHATEVER=0,
+    NSM_IPRESOLVE_V4,
+    NSM_IPRESOLVE_V6
+} NetworkManager_IPRESOLVE_t;
+
 typedef struct
 {
     bool disableConnectivityTest;
@@ -183,6 +190,7 @@ typedef struct
     int monitorInterval;
     bool monitorConnectivity;
     char captivePortalURI[512];
+    NetworkManager_IPRESOLVE_t ipversion;
 } IARM_BUS_NetSrvMgr_Iface_InternetConnectivityStatus_t;
 
 typedef struct
@@ -196,6 +204,12 @@ typedef struct
     bool sync;
     char public_ip[MAX_IP_ADDRESS_LEN];
 } IARM_BUS_NetSrvMgr_Iface_StunRequest_t;
+
+typedef struct
+{
+    NetworkManager_IPRESOLVE_t ipversion;
+    bool isconnected;
+} IARM_BUS_NetSrvMgr_isConnectedInternet_t;
 
 /** @} */  //END OF GROUP NETSRVMGR_TYPES
 

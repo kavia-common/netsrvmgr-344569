@@ -1279,11 +1279,11 @@ IARM_Result_t getSTBip_family(void *arg)
 IARM_Result_t isConnectedToInternet(void *arg)
 {
     LOG_ENTRY_EXIT;
+    IARM_BUS_NetSrvMgr_isConnectedInternet_t *param = (IARM_BUS_NetSrvMgr_isConnectedInternet_t *)arg;
     long timeout_ms = 2000; // using timeout = 2s ( < default IARM call timeout of 5s)
     LOG_INFO("test_connectivity: : BEGIN timeout = %ldms", timeout_ms);
-    bool connectivity = testInternetConnectivity(timeout_ms);
-    LOG_INFO("test_connectivity: : %s", connectivity ? "PASS" : "FAIL");
-    *((bool*) arg) = connectivity;
+    param->isconnected = testInternetConnectivity(timeout_ms, param->ipversion);
+    LOG_INFO("test_connectivity: : %s", param->isconnected ? "PASS" : "FAIL");
     if (access("/opt/mytest/3.txt", F_OK) != -1)
     {
       IARM_BUS_NetSrvMgr_configurePNI_t param;
@@ -1359,7 +1359,7 @@ IARM_Result_t getInternetConnectionState(void *arg)
     NSM_InternetState_t internetState = NO_INTERNET;
     char captive_portal[CAPTIVEPORTAL_MAX_LEN] = {0};
 
-    internetState =  getInternetConnectivityState(captive_portal);
+    internetState =  getInternetConnectivityState(captive_portal, param->ipversion);
     param->connectivityState = internetState;
     if (CAPTIVE_PORTAL == internetState) {
         STRCPY_S(param->captivePortalURI, sizeof(param->captivePortalURI), captive_portal);
@@ -2016,10 +2016,15 @@ bool getPublicIP (IARM_BUS_NetSrvMgr_Iface_StunRequest_t* param)
     uint16_t        cachetm (param->cache_timeout    ? param->cache_timeout      : confProp.stunProps.cache_timeout);
     std:string interface = param->interface;
     char activeInterface[INTERFACE_SIZE];
+    short ipversion;
 
     long timeout_ms = 2000; // using timeout = 2s ( < default IARM call timeout of 5s)
     LOG_DBG("BEGIN timeout = %ldms", timeout_ms);
-    bool connectivity = testInternetConnectivity(timeout_ms);
+    if(param->ipv6)
+        ipversion = NSM_IPRESOLVE_V6;
+    else
+        ipversion = NSM_IPRESOLVE_V4;
+    bool connectivity = testInternetConnectivity(timeout_ms, ipversion);
     if (!connectivity)
     {
         LOG_ERR("testConnectivity failed: internet not available");

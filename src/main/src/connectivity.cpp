@@ -139,7 +139,7 @@ static size_t writeFunction(void* ptr, size_t size, size_t nmemb, std::string* d
     return size * nmemb;
 }
 
-static NSM_InternetState_t checkCurlResponse(const std::vector<std::string> &endpoints, char *c_portal, long timeout_ms)
+static NSM_InternetState_t checkCurlResponse(const std::vector<std::string> &endpoints, char *c_portal, long timeout_ms, short ipversion=0)
 {
     LOG_ENTRY_EXIT;
 
@@ -178,8 +178,10 @@ static NSM_InternetState_t checkCurlResponse(const std::vector<std::string> &end
         curl_easy_setopt(curl_easy_handle, CURLOPT_HTTPGET, 1L);
         curl_easy_setopt(curl_easy_handle, CURLOPT_WRITEFUNCTION, writeFunction);
         curl_easy_setopt(curl_easy_handle, CURLOPT_TIMEOUT_MS, deadline - current_time());
+        if ((ipversion == CURL_IPRESOLVE_V4) || (ipversion == CURL_IPRESOLVE_V6))
+            curl_easy_setopt(curl_easy_handle, CURLOPT_IPRESOLVE, ipversion);
         if (rdk_dbg_enabled(LOG_NMGR, RDK_LOG_DEBUG) == TRUE || rdk_dbg_enabled(LOG_NMGR, RDK_LOG_TRACE2) == TRUE)
-             curl_easy_setopt(curl_easy_handle, CURLOPT_VERBOSE, 1L);
+            curl_easy_setopt(curl_easy_handle, CURLOPT_VERBOSE, 1L);
         if (CURLM_OK != (mc = curl_multi_add_handle(curl_multi_handle, curl_easy_handle)))
         {
             LOG_ERR("endpoint = <%s> curl_multi_add_handle returned %d (%s)", endpoint.c_str(), mc, curl_multi_strerror(mc));
@@ -273,7 +275,7 @@ static NSM_InternetState_t checkCurlResponse(const std::vector<std::string> &end
 void sendInternetStateChangeEvent()
 {
     LOG_ENTRY_EXIT;
-    NSM_InternetState_t currentInternetState = getInternetConnectivityState(NULL);
+    NSM_InternetState_t currentInternetState = getInternetConnectivityState(NULL, 0);
     LOG_DBG("Prev Internet State %d to CurrentInternetState %d", gPrevInternetState.load(), currentInternetState);
     if(currentInternetState != gPrevInternetState)
     {
@@ -379,10 +381,10 @@ void stopMonitorConnectivity()
     }
 }
 
-bool testInternetConnectivity (long timeout_ms)
+bool testInternetConnectivity (long timeout_ms, short ipversion)
 {
     LOG_ENTRY_EXIT;
-    NSM_InternetState_t InternetState = checkCurlResponse (get_endpoints(), NULL, timeout_ms);
+    NSM_InternetState_t InternetState = checkCurlResponse (get_endpoints(), NULL, timeout_ms, ipversion);
     LOG_DBG("test_connectivity = %d ", InternetState);
     return (InternetState == FULLY_CONNECTED ? true: false);
 }
@@ -395,11 +397,11 @@ bool test_connectivity (long timeout_ms)
     return (InternetState != NO_INTERNET ? true: false);
 }
 
-NSM_InternetState_t getInternetConnectivityState(char *captive_portal)
+NSM_InternetState_t getInternetConnectivityState(char *captive_portal, short ipversion)
 {
     LOG_ENTRY_EXIT;
     long timeout_ms = 2000; // using timeout = 2s ( < default IARM call timeout of 5s)
-    return checkCurlResponse (get_endpoints(), captive_portal, timeout_ms);
+    return checkCurlResponse (get_endpoints(), captive_portal, timeout_ms, ipversion);
 }
 
 void initializeInternetConnectivityTest()
