@@ -1284,18 +1284,6 @@ IARM_Result_t isConnectedToInternet(void *arg)
     LOG_INFO("test_connectivity: : BEGIN timeout = %ldms", timeout_ms);
     param->isconnected = testInternetConnectivity(timeout_ms, param->ipversion);
     LOG_INFO("test_connectivity: : %s", param->isconnected ? "PASS" : "FAIL");
-    if (access("/opt/mytest/3.txt", F_OK) != -1)
-    {
-      IARM_BUS_NetSrvMgr_configurePNI_t param;
-      param.disableConnectivityTest = true;
-      configurePNI((void*)&param);
-    }
-    if (access("/opt/mytest/4.txt", F_OK) != -1)
-    {
-      IARM_BUS_NetSrvMgr_configurePNI_t param;
-      param.disableConnectivityTest = false;
-      configurePNI((void*)&param);
-    }
     return IARM_RESULT_SUCCESS;
 }
 
