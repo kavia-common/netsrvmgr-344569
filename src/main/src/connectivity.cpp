@@ -127,7 +127,7 @@ static NSM_InternetState_t checkResponseCode(const std::vector<int> &responses)
             InternetConnectionState = NO_INTERNET;
     }
 
-    LOG_INFO ("Response code  = <%d> internet connection state = <%d>", http_response_code, InternetConnectionState);
+    LOG_DBG ("Response code  = <%d> internet connection state = <%d>", http_response_code, InternetConnectionState);
 
     return InternetConnectionState;
 }
@@ -256,8 +256,10 @@ static NSM_InternetState_t checkCurlResponse(const std::vector<std::string> &end
         }
 #endif
     }
-    LOG_INFO("endpoints count = %ld response count %ld, handles = %d, deadline = %ld, time_now = %ld, time_earlier = %ld",
-        endpoints.size(),http_responses.size(), handles, deadline, time_now, time_earlier);
+    if (endpoints.size() != http_responses.size() ) {
+        LOG_INFO("endpoints count = %ld response count %ld, handles = %d, deadline = %ld, time_now = %ld, time_earlier = %ld",
+            endpoints.size(),http_responses.size(), handles, deadline, time_now, time_earlier);
+    }
 
     for (const auto& curl_easy_handle : curl_easy_handles)
     {
@@ -341,7 +343,7 @@ void connectivityMonitorThrd()
         }
         else
         {
-            LOG_INFO("connectivity monitor %d sec timeout !", gMonitorInterval.load());
+            LOG_DBG("connectivity monitor %d sec timeout !", gMonitorInterval.load());
         }
     }
     LOG_INFO("stoping connectivity monitor thread");

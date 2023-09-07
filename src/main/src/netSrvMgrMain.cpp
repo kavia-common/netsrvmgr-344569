@@ -1316,7 +1316,7 @@ IARM_Result_t startConnectivityMonitoring(void *arg)
     IARM_BUS_NetSrvMgr_Iface_InternetConnectivityStatus_t *param = (IARM_BUS_NetSrvMgr_Iface_InternetConnectivityStatus_t *)arg;
     if(param->monitorConnectivity)
     {
-        if(param->monitorInterval > DEFAULT_MONITOR_THREAD_INTERVAL)
+        if(param->monitorInterval >= DEFAULT_MONITOR_THREAD_INTERVAL)
         {
             startMonitorConnectivity(param->monitorInterval);
             LOG_INFO("monitorConnectivity started");
