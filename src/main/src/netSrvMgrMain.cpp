@@ -446,7 +446,12 @@ static void detectDefaultInterfaceChange()
     static std::string default_interface ("");
     std::string old_default_interface = default_interface;
     std::string gateway;
-    getDefaultInterface (default_interface, gateway);
+    if( !(getDefaultInterface (default_interface, gateway)) )
+    {
+        LOG_DBG("getDefaultInterface Error ");
+        default_interface = old_default_interface;
+    }
+
     if (old_default_interface != default_interface)
         eventDefaultInterfaceChanged (old_default_interface, default_interface);
 #if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
