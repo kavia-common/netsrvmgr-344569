@@ -73,6 +73,8 @@ GList *lstLnfPvtResults=NULL;
 bool startLAF = false;
 pthread_mutex_t mutexLAF = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t condLAF = PTHREAD_COND_INITIALIZER;
+pthread_mutex_t mutexLNF = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t condLNF = PTHREAD_COND_INITIALIZER;
 static pthread_mutex_t mutexTriggerLAF = PTHREAD_MUTEX_INITIALIZER;
 static laf_status_t last_laf_status = {.errcode = 0, .backoff = 0.0f};
 static struct timespec last_lnf_server_contact_time;
@@ -82,10 +84,15 @@ WiFiLNFStatusCode_t gWifiLNFStatus = LNF_UNITIALIZED;
 bool bDeviceActivated=false;
 bool bLnfActivationLoop=false;
 bool bLNFConnect=false;
+#if defined(ENABLE_XCAM_SUPPORT)
 bool bStopLNFWhileDisconnected=false;
+bool bAutoSwitchToPrivateEnabled=true;
+#else
+bool bStopLNFWhileDisconnected=true; // disable automatic starting of LNF process for video devices
+bool bAutoSwitchToPrivateEnabled=false; // by default auto switch is disabled for video devices
+#endif
 bool isLAFCurrConnectedssid=false;
 bool bIsStopLNFWhileDisconnected=false;
-bool bAutoSwitchToPrivateEnabled=true;
 bool bSwitch2Private=false;
 bool bPrivConnectionLost=false;
 #define TOTAL_NO_OF_RETRY 5
@@ -514,6 +521,36 @@ static bool get_WiFiStatusCodeAsString (WiFiStatusCode_t code, char* string)
 WiFiLNFStatusCode_t get_WiFiLNFStatusCode()
 {
     return gWifiLNFStatus;
+}
+
+void brodcastLNFState(WiFiLNFState_t newLnfState)
+{
+#ifdef ENABLE_IARM
+    static WiFiLNFState_t prvLnfState = LNF_SSID_DISCONNECTED;
+    if (prvLnfState != newLnfState)
+    {
+        IARM_BUS_WiFiSrvMgr_EventData_t eventData;
+        memset(&eventData, 0, sizeof(eventData));
+        LOG_INFO("[%s]LNF state changed %d To %d", MODULE_NAME, prvLnfState, newLnfState);
+        prvLnfState = newLnfState;
+        eventData.data.wifilnfState.state = newLnfState;
+        if(LNF_ENDPOINT_BACKOFF_TIME == newLnfState)
+            eventData.data.wifilnfState.backOffTime = last_laf_status.backoff; //infom last server requested time
+        else
+            eventData.data.wifilnfState.backOffTime = 0.0f;
+        // Brodcast IARM Event
+        //WiFi_IARM_Bus_BroadcastEvent(IARM_BUS_NM_SRV_MGR_NAME,IARM_BUS_WIFI_MGR_EVENT_onWIFIStateChanged,(void*) &eventData, sizeof(eventData));
+
+        if (IARM_RESULT_SUCCESS != IARM_Bus_BroadcastEvent(IARM_BUS_NM_SRV_MGR_NAME, (IARM_EventId_t)IARM_BUS_WIFI_MGR_EVENT_onWIFILNFStateChanged, (void*) &eventData, sizeof(eventData)))
+        {
+            LOG_ERR(" IARM_BUS_WIFI_MGR_EVENT_onWIFILNFStateChanged IARM_Bus_BroadcastEvent Error !");
+        }
+        else
+            LOG_INFO(" IARM_BUS_WIFI_MGR_EVENT_onWIFILNFStateChanged IARM_Bus_BroadcastEvent Success !");
+    }
+#endif /* ENABLE_IARM */
+  
+    return;
 }
 #endif
 void get_CurrentSsidInfo(WiFiConnectionStatus *curSSIDConnInfo)
@@ -1350,11 +1387,14 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
                 logMilestone("PWIFI_CONNECTED");
                 isLAFCurrConnectedssid=false;
                 gWifiLNFStatus=CONNECTED_PRIVATE;
+#if defined (ENABLE_XCAM_SUPPORT)
+              // removed not to enable lnf while disconnecting for RDKV
                 if(bStopLNFWhileDisconnected)
                 {
                     LOG_INFO("Enable LNF");
                     bStopLNFWhileDisconnected=false;
                 }
+#endif
                 retVal = lastConnectedSSID(&savedWiFiConnList);
                 if(!retVal)
                     LOG_ERR("[%s] Last connected ssid fetch failure ", MODULE_NAME);
@@ -1406,6 +1446,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
                 }
 #endif // ENABLE_XCAM_SUPPORT, XHC3 and XHB1 not enabled
                 setLNFState(CONNECTED_LNF);
+                brodcastLNFState(LNF_SSID_CONNECTED);
             }
 
 #endif //  ENABLE_LOST_FOUND
@@ -1433,6 +1474,13 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
             }
         } else if (ACTION_ON_DISCONNECT == action) {
             set_WiFiStatusCode(WIFI_DISCONNECTED);
+#ifdef ENABLE_LOST_FOUND && !defined(ENABLE_XCAM_SUPPORT)
+            /*send lnf disconnect notification*/
+            if (laf_is_lnfssid(ap_SSID))
+            {
+                brodcastLNFState(LNF_SSID_DISCONNECTED);
+            }
+#endif //  ENABLE_LOST_FOUND
             memset(&wifiConnData, '\0', sizeof(wifiConnData));
             strncpy(wifiConnData.ssid, ap_SSID, sizeof(wifiConnData.ssid));
             wifiConnData.ssid[SSID_SIZE-1] = '\0';
@@ -2235,12 +2283,31 @@ void doLnFBackoff()
 
         float seconds_remaining_to_wait = last_laf_status.backoff - seconds_elapsed_after_last_lnf_server_contact;
         if (seconds_remaining_to_wait <= 0)
+        {
             seconds_remaining_to_wait = 0;
-
+        }
+        else
+        {
+            //if waiting time not zero send notification
+            brodcastLNFState(LNF_ENDPOINT_BACKOFF_TIME);
+        }
         LOG_INFO( "[%s] last requested backoff = %fs, elapsed after last lnf server contact = %fs, waiting for remaining %fs",
                 MODULE_NAME, last_laf_status.backoff, seconds_elapsed_after_last_lnf_server_contact, seconds_remaining_to_wait);
-
+#if defined(ENABLE_XCAM_SUPPORT)
         usleep (seconds_remaining_to_wait * 1000000); // wait out the remainder of the requested backoff period
+#else
+       do
+        {
+            if (true == bStopLNFWhileDisconnected)
+            {
+                LOG_INFO("stopping LNF backoff wait canceled...");
+                return;
+            }
+            usleep (1000000); // wait out the remainder of the requested backoff period
+            seconds_remaining_to_wait--;
+            LOG_DBG("[%s] lnf backoff = %f sec remaining", MODULE_NAME, seconds_remaining_to_wait);
+        } while(seconds_remaining_to_wait >= 0.0f);
+#endif //ENABLE_XCAM_SUPPORT
     }
     else
     {
@@ -2627,6 +2694,12 @@ int laf_wifi_connect(laf_wifi_ssid_t* const wificred)
         LOG_INFO("[%s] Already connected to LF ssid Ignoring the request", MODULE_NAME);
         return 0;
     }
+#if !defined (ENABLE_XCAM_SUPPORT)
+    else if(!laf_is_lnfssid(wificred->ssid))
+    {
+        brodcastLNFState(LNF_RECEIVED_PRIVATE_SSID_INFO);
+    }
+#endif
     if(bStopLNFWhileDisconnected)
     {
         LOG_INFO("[%s] Already WPS flow has intiated so skipping the request the request", MODULE_NAME);
@@ -2673,6 +2746,12 @@ int laf_wifi_connect(laf_wifi_ssid_t* const wificred)
     {
         LOG_ERR("[%s] connect with ssid %s failed ", MODULE_NAME, wificred->ssid);
         LOG_DBG("[%s] connect with ssid %s failed (passphrase %s)", MODULE_NAME, wificred->ssid, wificred->passphrase );
+#if !defined (ENABLE_XCAM_SUPPORT)
+        if(laf_is_lnfssid(wificred->ssid))
+        {
+            brodcastLNFState(LNF_SSID_CONNECT_FAILED);
+        }
+#endif
         return EPERM;
     }
     while(get_WifiRadioStatus() != WIFI_CONNECTED && retry <= confProp.wifiProps.lnfRetryCount) {
@@ -2806,6 +2885,155 @@ static void signalStartLAF()
     return;
 }
 
+void *lnfProcessThread(void* arg)
+{
+    LOG_INFO("[%s] Enter",MODULE_NAME);
+    bool lnfReturnStatus=false;
+    LAF_REQUEST_TYPE reqType;
+    while(true)
+    {
+        if (true == bStopLNFWhileDisconnected)
+        {
+            // if connected to lnf wifi disconnect from lnf wifi
+            if(isWifiConnected() && isLAFCurrConnectedssid)
+            {
+                LOG_INFO("[%s] now connected to LNF disconnecting From LNF",MODULE_NAME);
+                if (disconnectFromCurrentSSID())
+                {
+                    brodcastLNFState(LNF_SSID_DISCONNECTED);
+                }
+                else
+                {
+                    LOG_ERR("[%s] LNF force disconnection failed",MODULE_NAME);
+                }
+            }
+            LOG_INFO("[%s] LNF stopped",MODULE_NAME);
+            setLNFState(LNF_UNITIALIZED);
+        }
+
+        pthread_mutex_lock(&mutexLNF);
+        // wait for lnf siganl
+        pthread_cond_wait(&condLNF, &mutexLNF);
+
+        pthread_mutex_unlock(&mutexLNF);
+        LOG_DBG("[%s] LnF got new signal", MODULE_NAME);
+
+        //check if wifi connected to private wifi
+        if(isWifiConnected() && (isLAFCurrConnectedssid == false))
+        {
+            LOG_INFO("[%s] LnF connected to private SSID no need to start lnf skiping the request",MODULE_NAME);
+            continue;
+        }
+
+        LOG_INFO("[%s] LNF bAutoSwitchToPrivateEnabled %d bSwitch2Private %d", MODULE_NAME,bAutoSwitchToPrivateEnabled, bSwitch2Private);
+        if (true == bStopLNFWhileDisconnected)
+        {
+            LOG_INFO("stopping LNF...");
+            continue;
+        }
+
+        if((true == bAutoSwitchToPrivateEnabled) || (true == bSwitch2Private))
+        {
+            // manually switch to private
+            if(bSwitch2Private == true)
+            {
+                reqType = LAF_REQUEST_SWITCH_TO_PRIVATE;
+                brodcastLNFState(LNF_SWITCHING_TO_PRIVATE);
+                bSwitch2Private=false;
+            }
+            else
+            {
+                reqType = LAF_REQUEST_CONNECT_TO_PRIV_WIFI;
+                setLNFState(LNF_IN_PROGRESS);
+            }
+        }
+        else
+        {
+            reqType = LAF_REQUEST_CONNECT_TO_LFSSID;
+            setLNFState(LNF_IN_PROGRESS);
+        }
+
+        // check the backoff time if server requested previously
+        doLnFBackoff();
+        //check if wifi connected to private wifi
+        if(isWifiConnected() && (false == isLAFCurrConnectedssid))
+        {
+            LOG_INFO("connection status %d is lnf current ssid %d ", gWifiAdopterStatus, isLAFCurrConnectedssid );
+            setLNFState(CONNECTED_PRIVATE);
+            continue;
+        }
+        if (true == bStopLNFWhileDisconnected)
+        {
+            LOG_INFO("stopping LNF...");
+            continue;
+        }
+
+        if ( (gWifiLNFStatus == CONNECTED_PRIVATE) && (isWifiConnected()) )
+        {
+            LOG_INFO("[%s] Connected to Private SSID already. Aborting requested LNF.", MODULE_NAME);
+            continue;
+        }
+        else
+        {
+            if (gWifiLNFStatus == LNF_UNITIALIZED)
+                setLNFState(LNF_IN_PROGRESS);
+            LOG_INFO("[%s] triggerLostFound LNF %d", MODULE_NAME, reqType);
+            lnfReturnStatus = triggerLostFound(reqType);
+        }
+
+        if (false == lnfReturnStatus)
+        {
+            brodcastLNFState(LNF_ERROR);
+            LOG_ERR("[%s] triggerLostFound LNF Error %d", MODULE_NAME, reqType);
+            if (true == bStopLNFWhileDisconnected)
+            {
+                LOG_INFO("stopLNFWhileDisconnected stoping LNF" );
+                continue;
+            }
+            if (last_laf_status.backoff == 0.0f)
+            {
+                last_laf_status.backoff = (float)confProp.wifiProps.lnfRetryInSecs;
+                LOG_INFO( "[%s]LNF Added default lnf back off time %fs ",MODULE_NAME,last_laf_status.backoff );
+            }
+            if ((true == isLAFCurrConnectedssid) && isWifiConnected())
+            {
+                LOG_INFO("[%s] still Connected to Lnf", MODULE_NAME);
+                setLNFState(CONNECTED_LNF);
+            }
+            else if ((gWifiLNFStatus == CONNECTED_PRIVATE) && isWifiConnected())
+            {
+                LOG_INFO("[%s] Connected to Private SSID . Aborting LNF.", MODULE_NAME);
+                continue;
+            }
+            else if(WIFI_DISCONNECTED == get_WifiRadioStatus())
+            {
+                LOG_INFO("[%s] lnf error wifi disconnected form lnf", MODULE_NAME);
+                setLNFState(LNF_UNITIALIZED);
+                bStopLNFWhileDisconnected = true;
+            }
+        }
+        else
+        {
+            if (LAF_REQUEST_CONNECT_TO_LFSSID == reqType)
+            {
+                setLNFState(CONNECTED_LNF);
+                LOG_INFO("[%s] Connected to LNF",MODULE_NAME);
+                sleep(1);
+                brodcastLNFState(LNF_ENDPOINT_CONNECTED);
+            }
+            else
+            {
+                if (gWifiLNFStatus == CONNECTED_PRIVATE)
+                {
+                    LOG_INFO("pressed coming out of LNF since box is connected to private ");
+                    bStopLNFWhileDisconnected = true;
+                }
+            }
+        }
+    }
+    pthread_exit(NULL);
+    LOG_INFO("[%s] Exit",MODULE_NAME);
+}
 
 void *lafConnPrivThread(void* arg)
 {
@@ -3136,6 +3364,26 @@ void lafConnectToPrivate()
     return;
 }
 
+void lnfProcess()
+{
+    LOG_INFO("[%s] Enter", MODULE_NAME);
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_create(&lafConnectThread, &attr, lnfProcessThread, NULL);
+    LOG_TRACE("[%s] Exit", MODULE_NAME);
+}
+
+void triggerLnfProcess()
+{
+    LOG_INFO("[%s] Enter", MODULE_NAME);
+    pthread_mutex_lock(&mutexLNF);
+    startLAF = true;
+    LOG_DBG("[%s] Signal to start Lnf Operation ", MODULE_NAME);
+    pthread_cond_signal(&condLNF);
+    pthread_mutex_unlock(&mutexLNF);
+    LOG_INFO("[%s] Exit", MODULE_NAME);
+}
 
 bool getLAFssid()
 {
@@ -4147,6 +4395,8 @@ bool shutdownWifi()
 #ifdef ENABLE_LOST_FOUND
     condLAF = PTHREAD_COND_INITIALIZER;
     mutexLAF = PTHREAD_MUTEX_INITIALIZER;
+    condLNF = PTHREAD_COND_INITIALIZER;
+    mutexLNF = PTHREAD_MUTEX_INITIALIZER;
     gWifiLNFStatus = LNF_UNITIALIZED;
     bLNFConnect=false;
     isLAFCurrConnectedssid=false;

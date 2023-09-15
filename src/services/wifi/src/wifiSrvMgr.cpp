@@ -329,11 +329,13 @@ int  WiFiNetworkMgr::Init()
     IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_getLNFState, getLNFState);
     IARM_Bus_RegisterEventHandler(IARM_BUS_AUTHSERVICE_NAME, IARM_BUS_AUTHSERVICE_EVENT_SWITCH_TO_PRIVATE, _eventHandler);
     IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_switchToPrivate, switchtoPrivate);
-    IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_setStopLNFWhileDisconnected, setStopLNFWhileDisconnected);
+    //IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_setStopLNFWhileDisconnected, setStopLNFWhileDisconnected);
     IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_setAutoSwitchToPrivateEnabled, setAutoSwitchToPrivateEnabled);
-    IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_isStopLNFWhileDisconnected, isStopLNFWhileDisconnected);
+    //IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_isStopLNFWhileDisconnected, isStopLNFWhileDisconnected);
     IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_isAutoSwitchToPrivateEnabled, isAutoSwitchToPrivateEnabled);
     IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_getSwitchToPrivateResults, getSwitchToPrivateResults);
+    IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_startLnf, startLnf);
+    IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_stopLnf, stopLnf);
 #endif
     /* Diagnostic Api's*/
     IARM_Bus_RegisterCall(IARM_BUS_WIFI_MGR_API_getRadioProps, getRadioProps);
@@ -537,13 +539,13 @@ int  WiFiNetworkMgr::Start()
 #ifdef ENABLE_LOST_FOUND
     if(confProp.wifiProps.bEnableLostFound)
     {
+#ifdef ENABLE_XCAM_SUPPORT
         if(getLAFssid())
         {
             lafConnectToPrivate();
-            
+
             if(false == isWifiConnected())
             {
-#ifdef ENABLE_XCAM_SUPPORT
                 int retry = 0;
                 while (false == isWifiConnected() && retry < DELAY_LNF_TIMER_COUNT)
                 {
@@ -554,18 +556,21 @@ int  WiFiNetworkMgr::Start()
                 {
                   connectToLAF();
                 }
-#else
-                connectToLAF();
-#endif
             }
         }
         else
         {
             LOG_ERR("[%s] lfssid fetch failure !!!!!!! ", MODULE_NAME);
         }
+#else
+    lnfProcess();
+#endif
+    }
+    else
+    {
+        LOG_INFO("[%s] LNF not enabled in configuration", MODULE_NAME);
     }
 #endif
-
     return 0;
 }
 
@@ -962,9 +967,12 @@ IARM_Result_t WiFiNetworkMgr::getSwitchToPrivateResults(void *arg)
 IARM_Result_t WiFiNetworkMgr::isStopLNFWhileDisconnected(void *arg)
 {
     IARM_Result_t ret = IARM_RESULT_SUCCESS;
+
     LOG_TRACE("[%s] Enter", MODULE_NAME );
+    /*
     bool *param = (bool *)arg;
     *param=bIsStopLNFWhileDisconnected;
+    */
     LOG_TRACE("[%s] Exit", MODULE_NAME );
     return ret;
 }
@@ -988,12 +996,14 @@ IARM_Result_t WiFiNetworkMgr::switchtoPrivate(void *arg)
         LOG_INFO("[%s] Service Manager msg Box Activated ", MODULE_NAME);
         bDeviceActivated = true;
     }
-    if(!bAutoSwitchToPrivateEnabled)
-    {
+    //if(!bAutoSwitchToPrivateEnabled)
+   // {
         LOG_INFO("[%s] explicit call to switch to private", MODULE_NAME);
         bSwitch2Private=true;
-        lnfConnectPrivCredentials();
-    }
+        //lnfConnectPrivCredentials();
+        //bStopLNFWhileDisconnected = false;
+        triggerLnfProcess();
+   // }
     LOG_TRACE("[%s] Exit", MODULE_NAME );
 
     return ret;
@@ -1002,7 +1012,7 @@ IARM_Result_t WiFiNetworkMgr::setStopLNFWhileDisconnected(void *arg)
 {
     IARM_Result_t ret = IARM_RESULT_SUCCESS;
     LOG_TRACE("[%s] Enter", MODULE_NAME );
-
+/*
     bool *param = (bool *)arg;
     if(*param == bStopLNFWhileDisconnected)
     {
@@ -1015,8 +1025,8 @@ IARM_Result_t WiFiNetworkMgr::setStopLNFWhileDisconnected(void *arg)
         lnfConnectPrivCredentials();
         LOG_INFO("[%s] starting LnF since stopLNFWhileDisconnected value is %d.",MODULE_NAME,bStopLNFWhileDisconnected);
     }
+*/
     LOG_TRACE("[%s] Exit", MODULE_NAME );
-
     return ret;
 }
 IARM_Result_t WiFiNetworkMgr::setAutoSwitchToPrivateEnabled(void *arg)
@@ -1033,13 +1043,88 @@ IARM_Result_t WiFiNetworkMgr::setAutoSwitchToPrivateEnabled(void *arg)
     bAutoSwitchToPrivateEnabled=*param;
     if((gWifiLNFStatus != CONNECTED_PRIVATE) && bAutoSwitchToPrivateEnabled)
     {
-        lnfConnectPrivCredentials();
+        //lnfConnectPrivCredentials();
+        triggerLnfProcess();
         LOG_INFO("[%s] starting LnF since AutoSwitchToPrivateEnabled value is %d.", MODULE_NAME,bAutoSwitchToPrivateEnabled);
     }
     LOG_TRACE("[%s] Exit", MODULE_NAME );
 
     return ret;
 }
+
+IARM_Result_t WiFiNetworkMgr::startLnf(void *arg)
+{
+    IARM_Result_t ret = IARM_RESULT_SUCCESS;
+    LOG_TRACE("[%s] Enter", MODULE_NAME );
+
+    if (false == confProp.wifiProps.bEnableLostFound)
+    {
+        LOG_WARN("lnf feature not enabled... check the configuration");
+        return ret;
+    }
+
+    WiFiLNFStatusCode_t lnfState = get_WiFiLNFStatusCode();
+    LOG_INFO("lnf current state %d", lnfState);
+
+
+    switch (lnfState)
+    {
+        case LNF_UNITIALIZED:
+            LOG_INFO("lnf is in unitialized now starting ...");
+            bStopLNFWhileDisconnected = false;
+            bSwitch2Private = false;
+            triggerLnfProcess();
+            break;
+        case LNF_IN_PROGRESS:
+            if(WIFI_CONNECTED != get_WifiRadioStatus())
+            {
+                bStopLNFWhileDisconnected = false;
+                bSwitch2Private = false;
+                triggerLnfProcess();
+            }
+            else
+                LOG_INFO("lnf state LNF_IN_PROGRESS ...");
+            break;
+        case CONNECTED_LNF:
+            LOG_INFO ("lnf state CONNECTED_LNF ...");
+            break;
+        case CONNECTED_PRIVATE:
+            LOG_INFO("lnf state CONNECTED_PRIVATE ...");
+            bStopLNFWhileDisconnected = false;
+            bSwitch2Private = false;
+            triggerLnfProcess();
+            break;
+        default:
+            /*some othre state specific to LN, But we have to handile it*/
+            break;
+    }
+    LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return ret;
+}
+
+IARM_Result_t WiFiNetworkMgr::stopLnf(void *arg)
+{
+    LOG_TRACE("[%s] Enter", MODULE_NAME );
+    IARM_Result_t ret = IARM_RESULT_SUCCESS;
+
+
+    if (false == confProp.wifiProps.bEnableLostFound)
+    {
+        LOG_WARN("lnf feature not enabled... check the configuration");
+        return ret;
+    }
+
+
+    WiFiLNFStatusCode_t lnfState = get_WiFiLNFStatusCode();
+    LOG_INFO("lnf current state %d", lnfState);
+
+    bStopLNFWhileDisconnected=true;
+    triggerLnfProcess();
+
+    LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return ret;
+}
+
 #endif // ENABLE_LOST_FOUND
 IARM_Result_t WiFiNetworkMgr::setEnabled(void *arg)
 {

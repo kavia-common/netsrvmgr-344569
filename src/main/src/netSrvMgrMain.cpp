@@ -825,7 +825,7 @@ static bool read_ConfigProps()
                         confProp.wifiProps.max_timeout = atoi(value);
                     }
 #ifdef ENABLE_LOST_FOUND
-                    if((0 == strncasecmp(ENABLE_LOST_FOUND_RUN, keys[key], strlen(keys[key]))) && (!netSrvMgrUtiles::checkInterfaceActive(ethIfName)))
+                    if(0 == strncasecmp(ENABLE_LOST_FOUND_RUN, keys[key], strlen(keys[key])))
                     {
                         confProp.wifiProps.bEnableLostFound = (atoi(value) == 0) ? false : true;
                     }

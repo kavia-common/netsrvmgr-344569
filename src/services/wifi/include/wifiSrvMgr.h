@@ -79,6 +79,8 @@ public:
     static IARM_Result_t getCurrentConnectionType(void *arg);
 #ifdef ENABLE_LOST_FOUND
     static IARM_Result_t getLNFState(void *arg);
+    static IARM_Result_t startLnf(void *arg);
+    static IARM_Result_t stopLnf(void *arg);
 #endif
 #endif // ifdef ENABLE_IARM
 

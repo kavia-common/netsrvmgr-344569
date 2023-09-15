@@ -79,6 +79,8 @@
 #define IARM_BUS_WIFI_MGR_API_switchToPrivate               "switchtoPrivate"               /**< Switch to private */
 #define IARM_BUS_WIFI_MGR_API_setStopLNFWhileDisconnected   "setStopLNFWhileDisconnected"   /**< Set Flag for stopped the LNF*/
 #define IARM_BUS_WIFI_MGR_API_setAutoSwitchToPrivateEnabled "setAutoSwitchToPrivateEnabled"  /**< Set Flag to switch to private */
+#define IARM_BUS_WIFI_MGR_API_startLnf                      "startLnf"                      /**< start LNF connection  */
+#define IARM_BUS_WIFI_MGR_API_stopLnf                       "stopLnf"                       /**< stop LNF connection  */
 
 /*Diagnostic Apis */
 #define IARM_BUS_WIFI_MGR_API_getRadioProps         "getRadioProps"           /**< Retrieve the get radio status properties */
@@ -113,6 +115,17 @@ typedef enum _WiFiLNFStatusCode_t {
     DISCONNECTED_CANT_CONNECT_TO_PRIVATE // client could obtain LFAT, but couldn't connect to private network */
                     /**< The device has encountered an unrecoverable error with the wifi adapter */
 } WiFiLNFStatusCode_t;
+
+typedef enum _WiFiLNFState_t {
+    LNF_SSID_CONNECTED,                    /**< Connected to the LNF network */
+    LNF_SSID_CONNECT_FAILED,               /**< failed connect to the LNF network */
+    LNF_ENDPOINT_BACKOFF_TIME,             /**< lnf in last requested backoff time */
+    LNF_ENDPOINT_CONNECTED,                /**< lnf connected to end point and get the LFAT */
+    LNF_RECEIVED_PRIVATE_SSID_INFO,        /**< lnf process Got private cridential*/
+    LNF_SWITCHING_TO_PRIVATE,              /**< lnf connected to private*/
+    LNF_SSID_DISCONNECTED,                 /**< disconnected form lnf ssid */
+    LNF_ERROR                              /**< common lnf error replay from lnf library */
+} WiFiLNFState_t;
 
 typedef enum _WiFiConnectionTypeCode_t {
     WIFI_CON_UNKNOWN,
@@ -296,6 +309,10 @@ typedef struct _IARM_BUS_WiFiSrvMgr_EventData_t {
             char ssid_list[MAX_SSIDLIST_BUF];
             bool more_data;
         } wifiSSIDList;
+        struct _WIFI_LNF_STATE {
+            WiFiLNFState_t state;
+            float backOffTime;
+        }wifilnfState;
     } data;
 } IARM_BUS_WiFiSrvMgr_EventData_t;
 
@@ -306,6 +323,7 @@ typedef enum _IARM_Bus_NMgr_WiFi_EventId_t {
     IARM_BUS_WIFI_MGR_EVENT_onSSIDsChanged,
     IARM_BUS_WIFI_MGR_EVENT_onAvailableSSIDs,
     IARM_BUS_WIFI_MGR_EVENT_onAvailableSSIDsIncr,
+    IARM_BUS_WIFI_MGR_EVENT_onWIFILNFStateChanged,
     IARM_BUS_WIFI_MGR_EVENT_MAX,           		/*!< Maximum event id*/
 } IARM_Bus_NMgr_WiFi_EventId_t;
 

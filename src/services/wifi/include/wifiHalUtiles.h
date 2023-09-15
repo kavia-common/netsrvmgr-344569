@@ -334,6 +334,12 @@ bool getLAFssid();
  * unable to connect to LNF network/ etc.,).
  */
 WiFiLNFStatusCode_t get_WiFiLNFStatusCode();
+/**
+ * @brief This function set the WIFI LNF satte
+ * unable to connect to LNF network/ etc.,).
+ */
+void brodcastLNFState(WiFiLNFState_t newLnfState);
+
 void doLnFBackoff();
 
 /**
@@ -449,6 +455,17 @@ bool getDeviceActivationState();
  * @brief This function is used to start LAF private SSID connection.
  */
 void lnfConnectPrivCredentials();
+
+/**
+ * Thread to connect to Lost and Found Wireless SSID.
+ */
+void lnfProcess();
+
+/**
+ * @brief This function is used to trigger lnfProcess thread.
+ */
+void triggerLnfProcess();
+
 #endif
 
 /**

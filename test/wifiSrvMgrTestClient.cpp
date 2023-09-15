@@ -64,6 +64,10 @@ enum option {
     Test_getSSIDProps,
 #ifdef ENABLE_LOST_FOUND
     Test_getLAFState,
+    Test_startLNF,
+    Test_stopLNF,
+    Test_switchToPrivate,
+    Test_setAutoSwitchToPrivateEnabled,
 #endif
     Test_getConnectedSSID,
     Test_getEndPointProps,
@@ -96,6 +100,10 @@ struct { option number; const char* name; } options[] =
         { Test_getSSIDProps, "getSSIDProps" },
 #ifdef ENABLE_LOST_FOUND
         { Test_getLAFState, "getLAFState" },
+        { Test_startLNF, "startLNF" },
+        { Test_stopLNF, "stopLNF" },
+        { Test_switchToPrivate, "switchtoPrivate"},
+        { Test_setAutoSwitchToPrivateEnabled, "setAutoSwitchToPrivateEnabled"},
 #endif
         { Test_getConnectedSSID, "getConnectedSSID" },
         { Test_getEndPointProps, "getEndPointProps" },
@@ -287,6 +295,7 @@ static void WIFI_MGR_API_getCurrentState()
 }
 
 #ifdef ENABLE_LOST_FOUND
+
 static void WIFI_MGR_API_getLAFState()
 {
 #ifdef ENABLE_IARM
@@ -309,6 +318,78 @@ static void WIFI_MGR_API_getLAFState()
 #endif
     return;
 }
+
+static void WIFI_MGR_API_setAutoSwitchToPrivateEnabled()
+{
+#ifdef ENABLE_IARM
+    IARM_Result_t retVal = IARM_RESULT_SUCCESS;
+    bool autoswitch = user_answers_yes_to("Press Y/y for set to (true) , anything else for set to (false)");
+
+    printf("[%s] Entering...\r\n", __FUNCTION__);
+
+    retVal = IARM_Bus_Call(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_API_setAutoSwitchToPrivateEnabled, (void *)&autoswitch, sizeof(autoswitch));
+
+    if(retVal == IARM_RESULT_SUCCESS) {
+        printf("IARM_BUS_WIFI_MGR_API_setAutoSwitchToPrivateEnabled successfuly send \n");
+    }
+    printf("[%s] Exiting..\r\n", __FUNCTION__);
+#endif
+}
+
+static void WIFI_MGR_API_startLnf()
+{
+#ifdef ENABLE_IARM
+    IARM_Result_t retVal = IARM_RESULT_SUCCESS;
+    IARM_Bus_WiFiSrvMgr_Param_t param;
+
+    printf("[%s] Entering...\r\n", __FUNCTION__);
+    memset(&param, 0, sizeof(param));
+
+    retVal = IARM_Bus_Call(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_API_startLnf, (void *)&param, sizeof(param));
+
+    if(retVal == IARM_RESULT_SUCCESS) {
+        printf("IARM_BUS_WIFI_MGR_API_startLnf successfuly send \n");
+    }
+    printf("[%s] Exiting..\r\n", __FUNCTION__);
+#endif
+}
+
+static void WIFI_MGR_API_stopLnf()
+{
+#ifdef ENABLE_IARM
+    IARM_Result_t retVal = IARM_RESULT_SUCCESS;
+    IARM_Bus_WiFiSrvMgr_Param_t param;
+
+    printf("[%s] Entering...\r\n", __FUNCTION__);
+    memset(&param, 0, sizeof(param));
+
+    retVal = IARM_Bus_Call(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_API_stopLnf, (void *)&param, sizeof(param));
+
+    if(retVal == IARM_RESULT_SUCCESS) {
+        printf("WIFI_MGR_API_stopLnf successfuly send \n");
+    }
+    printf("[%s] Exiting..\r\n", __FUNCTION__);
+#endif
+}
+static void WIFI_MGR_API_switchToPrivate()
+
+{
+#ifdef ENABLE_IARM
+    IARM_Result_t retVal = IARM_RESULT_SUCCESS;
+    IARM_Bus_WiFiSrvMgr_Param_t param;
+
+    printf("[%s] Entering...\r\n", __FUNCTION__);
+    memset(&param, 0, sizeof(param));
+
+    retVal = IARM_Bus_Call(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_API_switchToPrivate, (void *)&param, sizeof(param));
+
+    if(retVal == IARM_RESULT_SUCCESS) {
+        printf("IARM_BUS_WIFI_MGR_API_switchToPrivate successfuly send \n");
+    }
+    printf("[%s] Exiting..\r\n", __FUNCTION__);
+#endif
+}
+
 #endif
 static void WIFI_MGR_API_setEnabled()
 {
@@ -830,6 +911,14 @@ static void eventHandler_wifi_mgr(const char *owner, IARM_EventId_t eventId, voi
             e->data.wifiSSIDList.ssid_list, e->data.wifiStateChange.state);
             break;
         }
+
+        case IARM_BUS_WIFI_MGR_EVENT_onWIFILNFStateChanged:
+        {
+            IARM_BUS_WiFiSrvMgr_EventData_t *e = (IARM_BUS_WiFiSrvMgr_EventData_t*) data;
+            printf ("IARM_BUS_WIFI_MGR_EVENT_onWIFILNFStateChanged data.wifilnfState.state = %d data.wifilnfState.backOffTime = %f \n",
+            e->data.wifilnfState.state, e->data.wifilnfState.backOffTime);
+            break;
+        }
     }
     return;
 }
@@ -883,7 +972,7 @@ static void WIFI_MGR_registerForEvents()
         IARM_CHECK( IARM_Bus_RegisterEventHandler(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_EVENT_onError, eventHandler_wifi_mgr) );
         IARM_CHECK( IARM_Bus_RegisterEventHandler(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_EVENT_onWIFIStateChanged, eventHandler_wifi_mgr) );
         IARM_CHECK( IARM_Bus_RegisterEventHandler(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_EVENT_onSSIDsChanged, eventHandler_wifi_mgr) );
-
+        IARM_CHECK( IARM_Bus_RegisterEventHandler(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_WIFI_MGR_EVENT_onWIFILNFStateChanged, eventHandler_wifi_mgr) );
     }
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
@@ -1050,6 +1139,18 @@ int main()
 #ifdef ENABLE_LOST_FOUND
         case Test_getLAFState:
             WIFI_MGR_API_getLAFState();
+            break;
+        case Test_startLNF:
+            WIFI_MGR_API_startLnf();
+            break;
+        case Test_stopLNF:
+            WIFI_MGR_API_stopLnf();
+            break;
+        case Test_switchToPrivate:
+            WIFI_MGR_API_switchToPrivate();
+            break;
+        case Test_setAutoSwitchToPrivateEnabled:
+            WIFI_MGR_API_setAutoSwitchToPrivateEnabled();
             break;
 #endif
         case Test_getConnectedSSID:
