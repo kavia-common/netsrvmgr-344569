@@ -190,8 +190,52 @@ try_interface()
     return $result
 }
 
+enableIpv6Autoconf()
+{
+    interface=$1
+
+    if [ -f  /lib/rdk/getRFC.sh ]; then
+        . /lib/rdk/getRFC.sh SLAACSUPPORT
+    fi
+
+    if [ ! -d "/proc/sys/net/ipv6/conf/$interface" ]; then
+        log "Interface $interface not yet created. Hence exiting.."
+        exit 0
+    fi
+
+    log "RFC_ENABLE_SLAACSUPPORT:$RFC_ENABLE_SLAACSUPPORT"
+
+    RFC_ENABLE_SLAACSUPPORT_L=`echo $RFC_ENABLE_SLAACSUPPORT | tr '[:upper:]' '[:lower:]'`
+    if [ "x$RFC_ENABLE_SLAACSUPPORT_L" != "xfalse" ]; then
+        log "SLAAC support is enabled WITHOUT RFC Check"
+        sysctl -w "net.ipv6.conf.$interface.accept_ra=1"
+
+        forwardingenabled=`sysctl -n "net.ipv6.conf.$interface.forwarding"`
+        if [ "$forwardingenabled" = "1" ]; then
+            # Flex2 specific
+            sysctl -w "net.ipv6.conf.$interface.accept_ra=2"
+        fi
+
+        sysctl -w "net.ipv6.conf.$interface.autoconf=1"
+        sysctl -w "net.ipv6.conf.$interface.accept_ra_defrtr=1"
+        sysctl -w "net.ipv6.conf.$interface.use_tempaddr=2"
+        sysctl -w "net.ipv6.conf.$interface.disable_ipv6=1"
+        sysctl -w "net.ipv6.conf.$interface.disable_ipv6=0"
+    else
+        log "SLAAC support is Disabled via RFC"
+    fi
+
+}
+
+
 if [ "$1" == "ipv4_reconfigure_interface" ]; then
     ipv4_reconfigure_interface "$2"
+    exit $?
+fi
+
+
+if [ "$1" == "enableIpv6Autoconf" ]; then
+    enableIpv6Autoconf "$2"
     exit $?
 fi
 

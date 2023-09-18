@@ -71,6 +71,11 @@
 #define STRCPY_S(dest,size,source)                    \
         strcpy(dest, source);
 #endif
+#ifdef YOCTO_BUILD
+extern "C" {
+#include "secure_wrapper.h"
+}
+#endif
 
 #ifdef USE_TELEMETRY_2_0
 
@@ -180,21 +185,31 @@ void netSrvMgrUtiles::triggerDhcpLease(const char* operation, const char* interf
     LOG_INFO("Executing command [%s]", command);
 
     char scriptLogOutputLine[256];
-
+#ifdef YOCTO_BUILD
+    FILE* fp = v_secure_popen("r","/lib/rdk/triggerDhcpLease.sh %s %s 2>&1",operation, interface ? interface : "");
+    if (fp == NULL)
+    {
+        LOG_ERR("Failed to execute command [%s]", command);
+        return;
+    }
+#else    
     FILE *fp = popen (command, "r");
     if (fp == NULL)
     {
         LOG_ERR("Failed to execute command [%s]", command);
         return;
     }
-
+#endif
     // log script output at INFO level
     while (fgets (scriptLogOutputLine, sizeof (scriptLogOutputLine), fp) != NULL)
     {
        LOG_INFO("%s", scriptLogOutputLine);
     }
-
+#ifdef YOCTO_BUILD
+    int pclose_status = v_secure_pclose(fp); 
+#else
     int pclose_status = pclose (fp);
+#endif  
     int status = WEXITSTATUS (pclose_status);
 
     LOG_INFO("Exit code [%d] from command [%s]", status, command);
@@ -743,7 +758,11 @@ bool netSrvMgrUtiles::check_global_v6_ula_address(std::string ipv6Addr)
 bool netSrvMgrUtiles::getCommandOutput(const char *command, char *output_buffer, size_t output_buffer_size)
 {
     bool ret = false;
+#ifdef YOCTO_BUILD
+    FILE *file = v_secure_popen("r", "%s",command);
+#else    
     FILE *file = popen(command, "r");
+#endif    
     if (!file)
     {
         LOG_ERR("command failed %s", command);
@@ -757,7 +776,11 @@ bool netSrvMgrUtiles::getCommandOutput(const char *command, char *output_buffer,
     {
         LOG_ERR("Failed in getting output from command %s", command);
     }
+#ifdef YOCTO_BUILD
+    v_secure_pclose(file);
+#else    
     pclose(file);
+#endif    
     return ret;
 }
 bool netSrvMgrUtiles::getNetMask_IfName(const char *ifName_in,const unsigned int family, char *netMask_out)

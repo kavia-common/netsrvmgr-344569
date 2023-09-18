@@ -693,36 +693,29 @@ bool gpvFromTR069hostif( HOSTIF_MsgData_t *param)
 #endif /* #ifdef USE_HOSTIF_WIFI_HAL */
 
 void getWpaSsid(WiFiConnectionStatus *curSSIDConnInfo) {
-    FILE *in = NULL;
-    char buff[512] = {'\0'};
 
     LOG_TRACE("[%s] Enter", MODULE_NAME);
 
     if ( WIFI_CONNECTED == getWpaStatus())
     {
-        if(!(in = popen("wpa_cli status | grep -i '^ssid' | cut -d = -f 2", "r")))
+        wifi_sta_stats_t stats;
+        int radioIndex = 0;
+        memset(&stats, 0, sizeof(wifi_sta_stats_t));
+        wifi_getStats(radioIndex, &stats);
+        if(stats.sta_SSID[0] != '\0')
         {
-              LOG_FATAL("[%s] Failed to read wpa_cli status.", MODULE_NAME);
-              return;
+            LOG_INFO("WIFI SSID from wifi_getStats :%s", stats.sta_SSID);
+            strncpy(curSSIDConnInfo->ssidSession.ssid, stats.sta_SSID, SSID_SIZE-1);
+            curSSIDConnInfo->isConnected = true;
         }
-
-        if(fgets(buff, sizeof(buff), in)!=NULL)
-        {
-	    LOG_DBG("[%s] SSID: %s", MODULE_NAME, buff);
-	    size_t len = strlen(buff);
-	    if (len > 0 && buff[len-1] == '\n') {
-	        buff[len-1] = '\0';
-	    }
-	    strncpy(curSSIDConnInfo->ssidSession.ssid, buff, SSID_SIZE);
-	    curSSIDConnInfo->isConnected = true;
-        }
-        else {
-	    LOG_FATAL("[%s] Failed to get SSID.", MODULE_NAME);
-        }
-        pclose(in);
-
+	else
+	{
+            LOG_FATAL("[%s] Failed to read SSID from  wifi_getStats", MODULE_NAME);
+	    return;
+	}
     }
-    else {
+    else 
+    {
         curSSIDConnInfo->isConnected = false;
     }
     return;
@@ -731,11 +724,24 @@ void getWpaSsid(WiFiConnectionStatus *curSSIDConnInfo) {
 WiFiStatusCode_t getWpaStatus()
 {
     WiFiStatusCode_t wpa_state = WIFI_DISCONNECTED; // default to this state
-    FILE *in = NULL;
     char buff[512] = {'\0'};
 
     LOG_TRACE("[%s] Enter", MODULE_NAME);
-
+#ifndef ENABLE_XCAM_SUPPORT
+    int status =wifi_getWifiStatus(buff);
+    if(!status)
+    {
+        if(buff[0] != '\0')
+        {
+            LOG_INFO("[%s] State: %s", MODULE_NAME, buff);
+        }
+        else{
+            LOG_ERR("[%s] Failed to get wpa_state.", MODULE_NAME);
+            return wpa_state;
+        }
+    }
+#else
+    FILE *in = NULL;
     if(!(in = popen("wpa_cli status | grep -i wpa_state | cut -d = -f 2", "r")))
     {
         LOG_ERR("[%s] Failed to read wpa_cli status.", MODULE_NAME);
@@ -753,6 +759,7 @@ WiFiStatusCode_t getWpaStatus()
     }
 
     LOG_INFO("[%s] State: %s", MODULE_NAME, buff);
+#endif
 
     // possible wpa_state values (as seen in wpa_supplicant_state_txt() function of wpa_supplicant) are:
     // DISCONNECTED, INACTIVE, INTERFACE_DISABLED, SCANNING,
@@ -1335,15 +1342,15 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
                        std::string ifcStr(intface);
                        //cleanup Global IPv6s assigned.
                        NetLinkIfc::get_instance()->deleteinterfaceip(ifcStr,AF_INET6);
-                       NetLinkIfc::get_instance()->deleteinterfaceroutes(ifcStr,AF_INET6);
+                       NetLinkIfc::get_instance()->deleteinterfaceroutes(ifcStr,AF_INET6); 
                        LOG_INFO("Clearing ipv6 ip and routes .");
                        struct stat stat_buf;
                        if (stat("/tmp/ani_wifi", &stat_buf) == 0) // if active network interface = WIFI
                        {
 #ifdef YOCTO_BUILD
-                           v_secure_system("/lib/rdk/enableIpv6Autoconf.sh %s &", ifcStr.c_str());
+                           v_secure_system("/lib/rdk/pni_controller.sh enableIpv6Autoconf %s &", ifcStr.c_str());
 #else
-                           std::string enableV6 = "/lib/rdk/enableIpv6Autoconf.sh ";
+                           std::string enableV6 = "/lib/rdk/pni_controller.sh enableIpv6Autoconf ";
                            enableV6 += ifcStr;  //adding interface
                            enableV6 += " &";
                            system(enableV6.c_str());

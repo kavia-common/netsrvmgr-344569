@@ -38,6 +38,11 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #include <pthread.h>
+#ifdef YOCTO_BUILD
+extern "C" {
+#include "secure_wrapper.h"
+}
+#endif
 #if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
 #include "connectivity.h"
 #endif
@@ -701,7 +706,11 @@ bool isFeatureEnabled(const char* feature)
 static void launch_pni_controller ()
 {
     LOG_INFO( "systemctl restart pni_controller.service");
+#ifdef YOCTO_BUILD
+    v_secure_system("systemctl restart pni_controller.service");
+#else  
     system("systemctl restart pni_controller.service");
+#endif
     return;
 }
 
@@ -1431,7 +1440,7 @@ IARM_Result_t getInternetConnectionState(void *arg)
 IARM_Result_t isAvailable(void *arg)
 {
     LOG_ENTRY_EXIT;
-    LOG_INFO("[%s] IARM_BUS_NETSRVMGR_API_isAvailable is called", MODULE_NAME);
+    LOG_INFO(" IARM_BUS_NETSRVMGR_API_isAvailable is called");
     return IARM_RESULT_SUCCESS;
 }
 
@@ -1795,7 +1804,11 @@ void ipv4_reconfigure_interface (const char* interface)
     char command[128];
     snprintf (command, sizeof(command), "/lib/rdk/pni_controller.sh ipv4_reconfigure_interface %s", interface);
     LOG_INFO("Executing command [%s]", command);
+#ifdef YOCTO_BUILD
+    int status = v_secure_system("/lib/rdk/pni_controller.sh ipv4_reconfigure_interface %s",interface);
+#else  
     int status = system(command);
+#endif  
     LOG_INFO("Exit code [%d] from command [%s]", status, command);
     return;
 }
@@ -2059,7 +2072,12 @@ bool setInterfaceState (std::string interface_name, bool enabled)
     char command[64];
     snprintf (command, sizeof(command), "ip link set dev %s %s", interface_name.c_str(), enabled ? "up" : "down");
     LOG_INFO("%s", command);
+#ifdef YOCTO_BUILD
+    v_secure_system("ip link set dev %s %s",interface_name.c_str(), enabled ? "up" : "down");
+#else
     system (command);
+#endif  
+
     return true;
 }
 

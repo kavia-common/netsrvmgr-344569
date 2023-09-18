@@ -52,7 +52,7 @@ endif
 AM_CXXFLAGS += $(IARM_CFLAGS)
 
 AM_LDFLAGS = $(GLIB_LDFLAGS) $(GLIB_LIBS) \
-	$(G_THREAD_LIBS) -lrdkloggers $(LOG4C_LIBS) -lpthread -lcjson -lsqlite3
+	$(G_THREAD_LIBS) -lrdkloggers $(LOG4C_LIBS) -lpthread -lcjson -lsqlite3 -lsecure_wrapper
 
 AM_LDFLAGS += $(IARM_LFLAGS) $(NLMONITOR_LINK) $(BREAKPAD_LFLAGS)
 
