@@ -1317,6 +1317,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
 #else
                     system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
 #endif
+                    netSrvMgrUtiles::triggerDhcpReleaseAndRenew(getenv("WIFI_INTERFACE"));
                 }
                 else
 #endif
