@@ -86,6 +86,7 @@ void *mocaTelemetryThrd(void* arg)
             sleep(300);
         }
     }
+    return;
 }
 
 void startMocaTelemetry()
@@ -95,6 +96,7 @@ void startMocaTelemetry()
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     pthread_create(&mocaTelemetryThread, &attr, &mocaTelemetryThrd, NULL);
+    return;
 }
 
 
@@ -248,6 +250,7 @@ void MocaNetworkMgr::printMocaTelemetry()
 
     }
     g_string_free(resString,TRUE);
+    return;
 }
 
 static void _mocaEventHandler(const char *owner, IARM_EventId_t eventId, void *data, size_t len)
@@ -273,6 +276,7 @@ static void _mocaEventHandler(const char *owner, IARM_EventId_t eventId, void *d
             break;
         }
     }
+    return;
 }
 
 IARM_Result_t MocaNetworkMgr::mocaTelemetryLogEnable(void *arg)
@@ -309,4 +313,5 @@ static void eventCallback(const enum RMH_Event event, const struct RMH_EventData
         LOG_ERR("MoCA Event Not Supported");
         break;
     }
+    return;
 }

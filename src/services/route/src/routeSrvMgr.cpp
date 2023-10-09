@@ -152,6 +152,7 @@ static void _evtHandler(const char *owner, IARM_EventId_t eventId, void *data, s
         }
         LOG_TRACE("[%s] Exit", MODULE_NAME);
     }
+    return;
 }
 
 /**
@@ -215,6 +216,7 @@ void getGatewayRouteData()
         LOG_ERR("ERROR; getGatewayRouteData return code from pthread_create() is %d", rc);
     }
     LOG_TRACE("[%s] Exit", MODULE_NAME);
+    return;
 }
 
 /**
@@ -331,6 +333,7 @@ void* getGatewayRouteDataThrd(void* arg)
 //	}
     }
     LOG_TRACE("[%s] Exit", MODULE_NAME);
+    return NULL;
 }
 
 /**
@@ -1189,6 +1192,7 @@ void sendDefaultGatewayRoute()
        LOG_ERR("ERROR; sendDefaultGatewayRoute return code from pthread_create() is %d", rc);
     }
     LOG_TRACE("[%s] Exit", MODULE_NAME);
+    return;
 }
 
 void* sendDefaultGatewayRouteThrd(void* arg)

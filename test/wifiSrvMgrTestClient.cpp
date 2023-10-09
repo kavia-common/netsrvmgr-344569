@@ -150,6 +150,7 @@ static void WIFI_MGR_API_getAvailableSSIDsWithName()
     }
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 static void WIFI_MGR_API_stopProgressiveScanning()
 {
@@ -169,6 +170,7 @@ static void WIFI_MGR_API_stopProgressiveScanning()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 
 }
 
@@ -190,6 +192,7 @@ static void WIFI_MGR_API_disconnectSSID()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 
 }
 
@@ -211,6 +214,7 @@ static void WIFI_MGR_API_cancelWPSPairing()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 
 }
 
@@ -230,6 +234,7 @@ static void WIFI_MGR_API_getAvailableSSIDsIncr()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 
@@ -255,6 +260,7 @@ static void WIFI_MGR_API_getAvailableSSIDs()
     }
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_getCurrentState()
@@ -277,6 +283,7 @@ static void WIFI_MGR_API_getCurrentState()
     }
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 #ifdef ENABLE_LOST_FOUND
@@ -300,6 +307,7 @@ static void WIFI_MGR_API_getLAFState()
     }
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 #endif
 static void WIFI_MGR_API_setEnabled()
@@ -318,6 +326,7 @@ static void WIFI_MGR_API_setEnabled()
     }
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 
@@ -345,6 +354,7 @@ static void WIFI_MGR_API_getPairedSSID()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_connect()
@@ -388,6 +398,7 @@ static void WIFI_MGR_API_connect()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_initiateWPSPairing()
@@ -404,6 +415,7 @@ static void WIFI_MGR_API_initiateWPSPairing()
     printf("\n***********************************\n");
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_initiateWPSPairing2()
@@ -434,6 +446,7 @@ static void WIFI_MGR_API_initiateWPSPairing2()
     printf("\n***********************************\n");
 #endif
     printf("[%s] Exiting..\r\n", __FUNCTION__);
+    return;
 }
 
 
@@ -463,6 +476,7 @@ static void WIFI_MGR_API_saveSSID()
     printf("\n%s : %s \n", IARM_BUS_WIFI_MGR_API_saveSSID, ((retVal == IARM_RESULT_SUCCESS && param.status)?"Successfully saved the SSID":"failed to save SSID"));
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_clearSSID()
@@ -483,6 +497,7 @@ static void WIFI_MGR_API_clearSSID()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_isPaired()
@@ -504,6 +519,7 @@ static void WIFI_MGR_API_isPaired()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_getConnectedSSID() {
@@ -541,6 +557,7 @@ static void WIFI_MGR_API_getConnectedSSID() {
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_getEndPointProps() 
@@ -570,6 +587,7 @@ static void WIFI_MGR_API_getEndPointProps()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 
@@ -597,6 +615,7 @@ static void WIFI_MGR_API_getSSIDProps()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 
@@ -636,6 +655,7 @@ static void WIFI_MGR_API_getRadioProps()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_API_getRadioStatsProps()
@@ -668,6 +688,7 @@ static void WIFI_MGR_API_getRadioStatsProps()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 #ifdef ENABLE_IARM
 #define IARM_CHECK(FUNC) { \
@@ -754,6 +775,7 @@ static void eventHandler_nm_mgr(const char *owner, IARM_EventId_t eventId, void 
             break;
         }
     }
+    return;
 }
 #endif //#ifdef ENABLE_IARM
 
@@ -809,6 +831,7 @@ static void eventHandler_wifi_mgr(const char *owner, IARM_EventId_t eventId, voi
             break;
         }
     }
+    return;
 }
 #endif //#ifdef ENABLE_IARM
 
@@ -838,6 +861,7 @@ static void NET_MGR_registerForEvents()
     }
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_registerForEvents()
@@ -864,6 +888,7 @@ static void WIFI_MGR_registerForEvents()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void NET_MGR_unregisterForEvents()
@@ -893,6 +918,7 @@ static void NET_MGR_unregisterForEvents()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void WIFI_MGR_unregisterForEvents()
@@ -918,6 +944,7 @@ static void WIFI_MGR_unregisterForEvents()
 
     printf("[%s] Exiting..\r\n", __FUNCTION__);
 #endif
+    return;
 }
 
 static void cleanup()
@@ -945,6 +972,7 @@ void signal_handler (int sigNum)
     exit(0);
 
 #endif //#ifdef ENABLE_IARM
+    return;
 }
 
 int main()
@@ -1068,4 +1096,5 @@ int main()
 //    printf("[%s] Exiting... \'%s\' Client Exiting\r\n", __FUNCTION__, IARM_BUS_NM_SRV_MGR_NAME );
 
 #endif
+    return 0;
 }

@@ -77,6 +77,7 @@
 void telemetry_init(char* name)
 {
     t2_init(name);
+    return;
 }
 
 void telemetry_event_s(char* marker, char* value)
@@ -84,6 +85,7 @@ void telemetry_event_s(char* marker, char* value)
     T2ERROR t2error = t2_event_s(marker, value);
     if (t2error != T2ERROR_SUCCESS)
         LOG_ERR("t2_event_s(\"%s\", \"%s\") returned error code %d", marker, value, t2error);
+    return;
 }
 
 void telemetry_event_d(char* marker, int value)
@@ -91,6 +93,7 @@ void telemetry_event_d(char* marker, int value)
     T2ERROR t2error = t2_event_d(marker, value);
     if (t2error != T2ERROR_SUCCESS)
         LOG_ERR("t2_event_d(\"%s\", %d) returned error code %d", marker, value, t2error);
+    return;
 }
 
 #endif // #ifdef USE_TELEMETRY_2_0
@@ -195,16 +198,19 @@ void netSrvMgrUtiles::triggerDhcpLease(const char* operation, const char* interf
     int status = WEXITSTATUS (pclose_status);
 
     LOG_INFO("Exit code [%d] from command [%s]", status, command);
+    return;
 }
 
 void netSrvMgrUtiles::triggerDhcpRenew(const char* interface)
 {
     netSrvMgrUtiles::triggerDhcpLease("renew", interface);
+    return;
 }
 
 void netSrvMgrUtiles::triggerDhcpReleaseAndRenew(const char* interface)
 {
     netSrvMgrUtiles::triggerDhcpLease("release_and_renew", interface);
+    return;
 }
 
 static bool getIPv6RouteInterface (char *devname)

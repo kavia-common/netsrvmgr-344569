@@ -201,11 +201,13 @@ void rtConnection_init()
   rtConnection_AddListener(con_recv, "RDKC.WIFI.CONNECT", onConnectWifi, con_recv);
 #endif
  LOG_INFO("rtConnection_init done");
+ return;
 }
 
 void rtConnection_destroy()
 {
   rtConnection_Destroy(con_recv);
+  return;
 }
 
 void onMessage(rtMessageHeader const* hdr, uint8_t const* buff, uint32_t n, void* closure)
@@ -232,6 +234,7 @@ void onMessage(rtMessageHeader const* hdr, uint8_t const* buff, uint32_t n, void
     rtMessage_Release(res);
   }
   rtMessage_Release(req);
+  return;
 }
 
 void onConnectWifi(rtMessageHeader const* hdr, uint8_t const* buff, uint32_t n, void* closure)
@@ -304,6 +307,7 @@ void onConnectWifi(rtMessageHeader const* hdr, uint8_t const* buff, uint32_t n, 
     rtMessage_Release(res);
   }
   rtMessage_Release(req);
+  return;
 }
 
 void* rtMessage_Receive(void*)
@@ -319,6 +323,7 @@ void* rtMessage_Receive(void*)
     //Adding sleep to avoid logs flooding in case of rtrouted bad state
     usleep(10000);
   }
+  return NULL;
 }
 #endif
 
@@ -415,6 +420,7 @@ void logMilestone(const char *msg_code)
       fprintf(fp, "%s:%ld\n", msg_code, getUptimeMS());
       fclose(fp);
     }
+    return;
 }
 
 #ifdef ENABLE_IARM
@@ -465,6 +471,7 @@ void set_WiFiStatusCode( WiFiStatusCode_t status)
         LOG_TRACE("[%s] Wifi Status changed to %d", MODULE_NAME, status );
     gWifiAdopterStatus = status;
     pthread_mutex_unlock(&wifiStatusLock);
+    return;
 }
 
 static WiFiStatusCode_t get_WiFiStatusCode()
@@ -513,6 +520,7 @@ void get_CurrentSsidInfo(WiFiConnectionStatus *curSSIDConnInfo)
 {
     strncpy(curSSIDConnInfo->ssidSession.ssid, wifiConnData.ssid, SSID_SIZE);
     curSSIDConnInfo->isConnected = (WIFI_CONNECTED == get_WiFiStatusCode())? true: false;
+    return;
 }
 
 WiFiStatusCode_t get_WifiRadioStatus()
@@ -536,6 +544,7 @@ void set_WiFiConnectionType( WiFiConnectionTypeCode_t value)
         LOG_ERR("[%s] Wifi Connection Type changed to %d ..", MODULE_NAME, value );
 
     gWifiConnectionType = value;
+    return;
 }
 
 WiFiConnectionTypeCode_t get_WifiConnectionType()
@@ -679,6 +688,7 @@ void getWpaSsid(WiFiConnectionStatus *curSSIDConnInfo) {
     else {
         curSSIDConnInfo->isConnected = false;
     }
+    return;
 }
 
 WiFiStatusCode_t getWpaStatus()
@@ -954,16 +964,19 @@ void _evtHandler(const char *owner, IARM_EventId_t eventId, void *data, size_t l
         }
         LOG_TRACE("[%s] Exit...", MODULE_NAME);
     }
+   return;
 }
 
 void initializeDiscovery(void)
 {
     IARM_Bus_RegisterEventHandler(IARM_BUS_SYSMGR_NAME,IARM_BUS_SYSMGR_EVENT_XUPNP_DATA_UPDATE, _evtHandler);
+    return;
 }
 
 void shutdownDiscovery(void)
 {
     IARM_Bus_UnRegisterEventHandler(IARM_BUS_SYSMGR_NAME, IARM_BUS_SYSMGR_EVENT_XUPNP_DATA_UPDATE);
+    return;
 }
 #endif
 
@@ -1159,6 +1172,7 @@ void collectAPDetails(void)
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     pthread_create(&apDetailsCollectionThread, &attr, getAPMakeAndModel, NULL);
+    return;
 }
 
 int logWifiChannelUtilization(void)
@@ -1662,6 +1676,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
     }
 #endif
     LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return;
 }
 
 /*Connect using SSID Selection */
@@ -2089,6 +2104,7 @@ void monitor_WiFiStatus()
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_create(&wifiStatusMonitorThread, &attr, wifiConnStatusThread, NULL);
+    return;
 }
 
 
@@ -2199,6 +2215,7 @@ void getConnectedSSIDInfo(WiFiConnectedSSIDInfo_t *conSSIDInfo)
             MODULE_NAME, stats.sta_SSID, stats.sta_BSSID, stats.sta_PhyRate, stats.sta_Noise, stats.sta_RSSI,conSSIDInfo->frequency,conSSIDInfo->securityMode);
 
     LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return;
 }
 
 #endif
@@ -2231,6 +2248,7 @@ void doLnFBackoff()
     }
 
    LOG_INFO("[%s] backoff wait done.", MODULE_NAME);
+   return;
 }
 
 bool triggerLostFound(LAF_REQUEST_TYPE lafRequestType)
@@ -2766,6 +2784,7 @@ static rdk_LogLevel map_to_rdkloglevel(int level)
 void log_message(laf_loglevel_t level, char const* function, int line, char const* msg)
 {
     RDK_LOG( map_to_rdkloglevel(level), LOG_NMGR, "[%s:%s:%s:%d] %s\n",MODULE_NAME,SUB_MODULE_NAME, function, line, msg );
+    return;
 }
 
 void setLNFState(WiFiLNFStatusCode_t status)
@@ -2774,6 +2793,7 @@ void setLNFState(WiFiLNFStatusCode_t status)
         LOG_TRACE("[%s] LNF Status changed to %d", MODULE_NAME, status );
 
     gWifiLNFStatus = status;
+    return;
 }
 
 static void signalStartLAF()
@@ -2783,7 +2803,9 @@ static void signalStartLAF()
     LOG_DBG("[%s] Signal to start LAF private SSID ", MODULE_NAME);
     pthread_cond_signal(&condLAF);
     pthread_mutex_unlock(&mutexLAF);
+    return;
 }
+
 
 void *lafConnPrivThread(void* arg)
 {
@@ -2928,7 +2950,9 @@ void *lafConnPrivThread(void* arg)
         }
     }
     LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return NULL;
 }
+
 void *lafConnThread(void* arg)
 {
     bool lnfReturnStatus=false;
@@ -3025,6 +3049,7 @@ void *lafConnThread(void* arg)
     }
     LOG_TRACE( "[%s] Exit",MODULE_NAME);
     pthread_exit(NULL);
+    return NULL;
 }
 
 static void* startLAFIfNecessary(void* arg)
@@ -3051,6 +3076,7 @@ static void* startLAFIfNecessary(void* arg)
         }
     }
     pthread_exit(NULL);
+    return NULL;
 }
 
 void connectToLAF()
@@ -3098,6 +3124,7 @@ void connectToLAF()
         pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
         pthread_create(&t, &attr, startLAFIfNecessary, NULL);
     }
+    return;
 }
 
 void lafConnectToPrivate()
@@ -3106,6 +3133,7 @@ void lafConnectToPrivate()
     pthread_attr_init(&attr);
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     pthread_create(&lafConnectToPrivateThread, &attr, lafConnPrivThread, NULL);
+    return;
 }
 
 
@@ -3236,6 +3264,7 @@ void lnfConnectPrivCredentials()
     }
     signalStartLAF();
     LOG_TRACE("[%s] Exit", MODULE_NAME);
+    return;
 }
 #endif // ENABLE_LOST_FOUND
 
@@ -3297,12 +3326,14 @@ void put_boolean(char *ptr, bool val)
 {
     bool *tmp = (bool *)ptr;
     *tmp = val;
+    return;
 }
 
 void put_int(char *ptr, int val)
 {
     int *tmp = (int *)ptr;
     *tmp = val;
+    return;
 }
 
 #ifdef ENABLE_IARM
@@ -3472,6 +3503,7 @@ void getEndPointInfo(WiFi_EndPoint_Diag_Params *endPointInfo)
             endPointInfo->stats.lastDataDownlinkRate, endPointInfo->stats.lastDataUplinkRate);
 #endif // USE_RDK_WIFI_HAL
     LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return;
 }
 
 
@@ -3665,6 +3697,7 @@ void logs_Period1_Params()
     }
 
     LOG_TRACE("Exit");
+    return;
 }
 
 
@@ -3742,6 +3775,7 @@ void logs_Period2_Params()
     {
         print_flag = false;
     }
+    return;
 
 }
 
@@ -3768,6 +3802,7 @@ void readValue(FILE *pFile, char *pToken, char *data)
           break;
         }
     }
+    return;
 }
 
 #ifdef ENABLE_LOST_FOUND

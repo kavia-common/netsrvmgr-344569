@@ -95,6 +95,7 @@ int b_rdk_logger_enabled = 0;
 void logCallback(const char *buff)
 {
     DEBUG_LOG("%s",buff);
+    return;
 }
 #endif
 
@@ -181,6 +182,7 @@ void NetworkMgr_SignalHandler (int sigNum)
 #endif // USE_RDK_WIFI_HAL
     kill(getpid(), sigNum );
     exit(0);
+    return;
 }
 
 #ifdef INCLUDE_BREAKPAD
@@ -236,6 +238,7 @@ static void eventInterfaceEnabledStatusChanged(const std::string& interface, boo
     {
         LOG_ERR("IARM Bus Error!");
     }
+    return;
 }
 
 static void eventInterfaceConnectionStatusChanged(const std::string& interface, bool connected)
@@ -250,6 +253,7 @@ static void eventInterfaceConnectionStatusChanged(const std::string& interface, 
     {
         LOG_ERR("IARM Bus Error!");
     }
+    return;
 }
 
 static void eventInterfaceIPAddressStatusChanged (const std::string& interface, const std::string& ip_address, bool is_ipv6, bool acquired)
@@ -274,6 +278,7 @@ static void eventInterfaceIPAddressStatusChanged (const std::string& interface, 
             LOG_INFO("Updated the DHCP Server IP Address: [%s]", gDhcpServerIP.c_str());
         }
     }
+    return;
 }
 
 static void eventDefaultInterfaceChanged(const std::string& oldInterface, const std::string& newInterface)
@@ -288,6 +293,7 @@ static void eventDefaultInterfaceChanged(const std::string& oldInterface, const 
     {
         LOG_ERR("IARM Bus Error!");
     }
+    return;
 }
 
 #endif // ifdef ENABLE_IARM
@@ -315,6 +321,7 @@ public:
         signaled = true;
         pthread_cond_signal(&cond);
         pthread_mutex_unlock(&mutex);
+	return;
     }
 
 private:
@@ -358,6 +365,7 @@ private:
                 timedout = true;
             }
         }
+	return;
     }
 
     bool get_default_gateway_mac(std::string& default_gateway_mac)
@@ -457,6 +465,7 @@ static void detectDefaultInterfaceChange()
 #if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
     DefaultGatewayMACLogger::getInstance().signal();
 #endif
+    return;
 }
 
 static void linkCallback(std::string args)
@@ -478,6 +487,7 @@ static void linkCallback(std::string args)
         eventInterfaceConnectionStatusChanged(tokens[0], true);
     else if (tokens[1] == "delete")
         eventInterfaceConnectionStatusChanged(tokens[0], false);
+    return;
 }
 
 static void addressCallback(std::string args)
@@ -500,6 +510,7 @@ static void addressCallback(std::string args)
 
     if ((tokens[0] == "delete"))
         signalConnectivityTestThrd();
+    return;
 }
 
 const int DEFAULT_PRIORITY = 1024;
@@ -515,6 +526,7 @@ static void defaultRouteCallback(std::string args)
         return;
 
     detectDefaultInterfaceChange();
+    return;
 }
 
 #endif // ifdef ENABLE_NLMONITOR
@@ -665,6 +677,7 @@ int main(int argc, char *argv[])
 #endif
     netSrvMgr_start();
     netSrvMgr_Loop();
+    return 0;
 
 }
 
@@ -689,6 +702,7 @@ static void launch_pni_controller ()
 {
     LOG_INFO( "systemctl restart pni_controller.service");
     system("systemctl restart pni_controller.service");
+    return;
 }
 
 #endif // USE_RDK_WIFI_HAL
@@ -727,6 +741,7 @@ void netSrvMgr_start()
 #ifdef USE_RDK_MOCA_HAL
     MocaNetworkMgr::getInstance()->Start();
 #endif
+    return;
 }
 
 void netSrvMgr_Loop()
@@ -740,6 +755,7 @@ void netSrvMgr_Loop()
 #endif
         sleep(60);
     }
+    return;
 }
 
 
@@ -993,6 +1009,7 @@ void Read_Telemetery_Param_File()
         parse_telemetry_logging_configuration(contents);
         g_free(contents);
     }
+    return;
 }
 
 /*Print parameters in list*/
@@ -1009,6 +1026,7 @@ static void printf_list_info(GList *list)
         LOG_INFO("Parameter Name : \"%s\"", (char *)iter->data);
         iter = g_list_next(iter);
     }
+    return;
 }
 
 
@@ -1086,6 +1104,7 @@ void teleParamList_free (gpointer val)
         LOG_DBG("\"%s\"", (gchar *)val);
         g_free (val);
     }
+    return;
 }
 
 #ifdef ENABLE_IARM
@@ -1163,6 +1182,7 @@ void _eventHandler (const char *owner, IARM_EventId_t eventId, void *data, size_
     default:
         break;
     }
+    return;
 }
 
 #ifdef ENABLE_NLMONITOR
@@ -1469,6 +1489,7 @@ static void mark(const char* filename, bool persist)
         FILE *fp = fopen(fqn, "w"); // TODO: not expecting errors but handle failure
         fclose(fp);
     }
+    return;
 }
 
 /*
@@ -1485,6 +1506,7 @@ static void unmark(const char* filename, bool persist)
         snprintf (fqn, sizeof(fqn), "/opt/persistent/%s", filename);
         remove (fqn);
     }
+    return;
 }
 
 #ifdef ENABLE_NLMONITOR
@@ -1775,6 +1797,7 @@ void ipv4_reconfigure_interface (const char* interface)
     LOG_INFO("Executing command [%s]", command);
     int status = system(command);
     LOG_INFO("Exit code [%d] from command [%s]", status, command);
+    return;
 }
 
 bool valid_ipv4_netmask (uint32_t mask)

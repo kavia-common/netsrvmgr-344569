@@ -725,6 +725,7 @@ IARM_Result_t WiFiNetworkMgr::getAvailableSSIDsAsync(void *arg)
 void getCurrentTime(struct timespec *timer)
 {
     clock_gettime(CLOCK_REALTIME, timer);
+    return;
 }
 
 void getTimeValDiff(struct timespec *start, struct timespec *stop,
@@ -1476,6 +1477,7 @@ static void _irEventHandler(const char *owner, IARM_EventId_t eventId, void *dat
         LOG_DBG("[%s] Disabled WPS event by default. Now, WPS key functionality handled by XRE and disabled in netsrvmgr.", MODULE_NAME );
     }
     LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return;
 }
 #endif
 
@@ -1892,6 +1894,7 @@ static void _eventHandler(const char *owner, IARM_EventId_t eventId, void *data,
         }
     }
     LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return;
 }
 #endif
 #endif

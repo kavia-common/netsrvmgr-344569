@@ -62,6 +62,7 @@ namespace details {
     for (uint8_t b : buff)
       printf("0x%02x ", b);
     printf("\n");
+    return;
   }
   #endif
 
@@ -87,6 +88,7 @@ namespace details {
 #else
     LOG_ERR("%s", buff);
 #endif
+    return;
   }
 
   template<typename iterator>
@@ -523,6 +525,7 @@ void client::create_udp_socket(int inet_family)
   if (m_fd != -1)
     close(m_fd);
   m_fd = soc;
+  return;
 }
 
 message * client::send_message(sockaddr_storage const & remote_addr, message const & req,
@@ -644,6 +647,7 @@ void client::verbose(char const * format, ...)
   printf("STUN:");
   vprintf(format, ap);
   va_end(ap);
+  return;
 }
 
 network_access_type client::discover_network_access_type(server const & srv)
@@ -795,6 +799,7 @@ void encoder::encode_u16(buffer & buff, uint16_t n)
   uint8_t * p = reinterpret_cast< uint8_t * >(&temp);
   buff.push_back(p[0]);
   buff.push_back(p[1]);
+  return;
 }
 
 void encoder::encode_u32(buffer & buff, uint32_t n)
@@ -805,6 +810,7 @@ void encoder::encode_u32(buffer & buff, uint32_t n)
   buff.push_back(p[1]);
   buff.push_back(p[2]);
   buff.push_back(p[3]);
+  return;
 }
 
 std::string sockaddr_to_string(sockaddr_storage const & addr)
