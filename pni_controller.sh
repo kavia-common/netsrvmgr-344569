@@ -13,26 +13,19 @@ log()
     echo "$(date '+%Y %b %d %H:%M:%S.%6N') [$THIS_SCRIPT#$$]: ${FUNCNAME[1]}: $*" >> /opt/logs/netsrvmgr.log
 }
 
-[ -f /lib/systemd/system/virtual-moca-iface.service ] && [ -f /lib/systemd/system/virtual-wifi-iface.service ] && RUN_LINK_LOCAL_SERVICES=true
-
-if [ "$RUN_LINK_LOCAL_SERVICES" == "true" ]; then
-    declare "DHCPv4_SERVICE_$ETHERNET_INTERFACE=virtual-moca-iface.service"
-    declare "DHCPv4_SERVICE_$WIFI_INTERFACE=virtual-wifi-iface.service"
-else
-    declare "DHCPv4_SERVICE_$ETHERNET_INTERFACE=udhcpc@${ETHERNET_INTERFACE}.service"
-    declare "DHCPv4_SERVICE_$WIFI_INTERFACE=udhcpc@${WIFI_INTERFACE}.service"
-fi
+declare "NW_DHCPv4_$ETHERNET_INTERFACE=udhcpc_interface@eth0.service"
+declare "NW_DHCPv4_$WIFI_INTERFACE=udhcpc_interface@wlan0.service"
 
 ipv4_deconfigure_dhcpip()
 {
-    DHCPv4_SERVICE=DHCPv4_SERVICE_$1
+    DHCPv4_SERVICE=NW_DHCPv4_$1
     log "$1: systemctl stop ${!DHCPv4_SERVICE}"
     systemctl stop "${!DHCPv4_SERVICE}"
 }
 
 ipv4_configure_dhcpip()
 {
-    DHCPv4_SERVICE=DHCPv4_SERVICE_$1
+    DHCPv4_SERVICE=NW_DHCPv4_$1
     log "$1: systemctl start ${!DHCPv4_SERVICE}"
     systemctl start "${!DHCPv4_SERVICE}"
 }
@@ -62,7 +55,7 @@ ipv4_configure_manualip()
     ipv4_deconfigure_dhcpip "$1"
 
     # apply ip settings
-    [ "$RUN_LINK_LOCAL_SERVICES" == "true" ] && interface="$1:0" || interface="$1"
+    interface="$1"
     log "$1: ifconfig $interface $ip netmask $mask up"
     ifconfig "$interface" "$ip" netmask "$mask" up
     log "$1: route add default gw $gw dev $interface"
@@ -128,22 +121,9 @@ configure_interface()
 {
     ipv6_configure_interface "$1"
     ipv4_configure_interface "$1"
-    if [ "$RUN_LINK_LOCAL_SERVICES" == "true" ]; then
-        [ -n "$pid_ll_services" ] && kill "$pid_ll_services"    # kill any previously started instance
-        restart_link_local_services "$1" & pid_ll_services="$!" # restart link local services in background
-    fi
+    [ -n "$pid_ll_services" ] && kill "$pid_ll_services"    # kill any previously started instance
+    ip route add 224.0.0.0/4 dev "$MOCA_INTERFACE"
     [ "$PNI_ENABLED" != "true" ] || [ "$CONFIG_DISABLE_CONNECTIVITY_TEST" == "true" ] || [ -f "/tmp/disable_pni_connectivity_test" ] || test_connectivity "$1" 2000 15
-}
-
-restart_link_local_services()
-{
-    log "$1: /lib/rdk/zcip.sh"
-    /lib/rdk/zcip.sh
-ip route add 224.0.0.0/4 dev "$MOCA_INTERFACE"
-    log "$1: systemctl restart xupnp.service"
-    systemctl restart xupnp.service
-    log "$1: systemctl restart xcal-device.service"
-    systemctl restart xcal-device.service
 }
 
 # usage: test_connectivity <interface> <timeout_ms> <max_tries>
@@ -181,7 +161,6 @@ set_wifi_state()
 
 try_ethernet()
 {
-    rm /tmp/ani_wifi
     rm /tmp/wifi-on # for checkWiFiModule (called by /lib/rdk/zcip.sh (moca.service)) to return 0. otherwise, it returns 1 => zc gets tried on $WIFI_INTERFACE (instead of $ETHERNET_INTERFACE)
     set_interface_state "$ETHERNET_INTERFACE" up
     deconfigure_interface "$WIFI_INTERFACE"
@@ -191,7 +170,6 @@ try_ethernet()
 
 try_wifi()
 {
-    touch /tmp/ani_wifi
     touch /tmp/wifi-on # for checkWiFiModule (called by /lib/rdk/zcip.sh (moca.service)) to return 1. otherwise, if eth is in, it returns 0 => zc gets tried on $ETHERNET_INTERFACE (instead of $WIFI_INTERFACE)
     set_wifi_state up
     deconfigure_interface "$ETHERNET_INTERFACE"
@@ -217,11 +195,6 @@ if [ "$1" == "ipv4_reconfigure_interface" ]; then
     exit $?
 fi
 
-if [ "$1" == "uses_virtual_interface" ]; then
-    [ "$RUN_LINK_LOCAL_SERVICES" == "true" ]
-    exit $?
-fi
-
 # sleep 5 # delay to filter out ethernet glitches / fast link state transitions
 
 if [ -f /tmp/ethernet_disallowed ] && [ -f /tmp/wifi_disallowed ]; then
@@ -230,34 +203,22 @@ if [ -f /tmp/ethernet_disallowed ] && [ -f /tmp/wifi_disallowed ]; then
     set_wifi_state down
     exit 0
 elif [ -f /tmp/wifi_disallowed ]; then
+    log "$WIFI_INTERFACE disallowed!"
     set_wifi_state down
     try_interface "$ETHERNET_INTERFACE" "$WIFI_INTERFACE is disallowed" # pni setting is irrelevant
 elif [ -f /tmp/ethernet_disallowed ]; then
+    log "$ETHERNET_INTERFACE disallowed!"
     set_interface_state "$ETHERNET_INTERFACE" down
     try_interface "$WIFI_INTERFACE" "$ETHERNET_INTERFACE is disallowed" # pni setting is irrelevant
 elif [ "$(cat /sys/class/net/"$ETHERNET_INTERFACE"/carrier)" != "1" ]; then
+    log "no carrier on $ETHERNET_INTERFACE!"
     try_interface "$WIFI_INTERFACE" "no carrier on $ETHERNET_INTERFACE" # pni setting is irrelevant
-elif [ "$CONFIG_DISABLE_PNI" == "true" ] || [ "$(tr181 Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.PreferredNetworkInterface.Enable 2>&1 > /dev/null)" != "true" ]; then
+else
+    log "try_interface hits else part!"
     [ -f /opt/persistent/pni_wifi ] && rm /opt/persistent/pni_wifi
     [ -f /tmp/pni_wifi ] && rm /tmp/pni_wifi
     set_wifi_state up
     try_interface "$ETHERNET_INTERFACE" "pni feature is not enabled"    # pni setting is irrelevant
-else # run pni loop
-    PNI_ENABLED=true
-    if [ -f /tmp/pni_wifi ]; then
-        pni="$WIFI_INTERFACE"
-        nonpni="$ETHERNET_INTERFACE"
-    else
-        pni="$ETHERNET_INTERFACE"
-        nonpni="$WIFI_INTERFACE"
-        [ "$CONFIG_ALLOW_PNI_TO_DISABLE_WIFI" == "false" ] && set_wifi_state up
-    fi
-    while true; do
-        try_interface "$pni" "pni" && break
-        try_interface "$nonpni" "nonpni" && break
-        log "$pni (pni) and $nonpni (nonpni) failed, retrying after 10s"
-        sleep 10
-    done
 fi
 
 wait # for any restarted link local services to finish start up before exiting
