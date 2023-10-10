@@ -1215,11 +1215,22 @@ void collectAPDetails(void)
 int logWifiChannelUtilization(void)
 {
     int ret = -1;
-    std::string wifi_interface(getenv("WIFI_INTERFACE"));
+    char *wifi_interface_str = getenv("WIFI_INTERFACE");
+    std::string wifi_interface;
     iface_info wifi_interface_info;
     static const int max_retry = 3;
     static const int log_buffer_size = 2048;
     char wifiChannelUtilLog[log_buffer_size] = {0};
+
+    if (wifi_interface_str != NULL)
+    {
+        wifi_interface = wifi_interface_str;
+    }
+    else
+    {
+        LOG_ERR("WIFI_INTERFACE is NULL\n");
+        return ret;
+    }
 
     /* Start the wifi scan only if
      * 1. The wifi initerface is UP
@@ -1359,6 +1370,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
             LOG_INFO("[%s] Trigger DHCP lease for new connection", MODULE_NAME);
             if (access("/opt/persistent/ip.wifi.0", F_OK ) != 0)
             {
+                const char* interface = getenv("WIFI_INTERFACE");
 #if !defined(XHB1) && !defined(XHC3)
                 if (!sameSSid)
                 {
@@ -1368,13 +1380,19 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
 #else
                     system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
 #endif
-                    netSrvMgrUtiles::triggerDhcpReleaseAndRenew(getenv("WIFI_INTERFACE"));
+                    if (interface != NULL)
+                        netSrvMgrUtiles::triggerDhcpReleaseAndRenew(interface);
+                    else
+                        LOG_ERR("WiFi interface is NULL");
                 }
                 else
 #endif
                 {
                     LOG_INFO( "TELEMETRY_WIFI_CONNECTION_STATUS:triggerDhcpRenew");
-                    netSrvMgrUtiles::triggerDhcpRenew(getenv("WIFI_INTERFACE"));
+                    if (interface != NULL)
+                        netSrvMgrUtiles::triggerDhcpRenew(interface);
+                    else
+                        LOG_ERR("WiFi interface is NULL");
                 }
             }
 #endif
