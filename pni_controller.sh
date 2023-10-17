@@ -199,6 +199,10 @@ fi
 
 if [ -f /tmp/ethernet_disallowed ] && [ -f /tmp/wifi_disallowed ]; then
     log "$ETHERNET_INTERFACE and $WIFI_INTERFACE are disallowed!"
+    log "Stopping udhcpc services"
+    ipv4_deconfigure_dhcpip $WIFI_INTERFACE
+    ipv4_deconfigure_dhcpip $ETHERNET_INTERFACE
+
     set_interface_state "$ETHERNET_INTERFACE" down
     set_wifi_state down
     exit 0
