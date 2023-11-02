@@ -1642,6 +1642,17 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
         {
             LOG_ERR("[%s] Connection Failed (%d) due to unknown reason.. ", MODULE_NAME, connCode );
             set_WiFiStatusCode(WIFI_DISCONNECTED);
+#ifdef ENABLE_LOST_FOUND
+            wifi_pairedSSIDInfo_t pairedSSIDInfo = {0};
+            wifi_lastConnected_Endpoint(&pairedSSIDInfo);
+            if((confProp.wifiProps.bEnableLostFound) && ((0 == strcmp(pairedSSIDInfo.ap_security, "SAE")) ||
+                                                         (0 == strcmp(pairedSSIDInfo.ap_security, "FT-SAE"))))
+            {
+                LOG_INFO("Triggering LNF for password change in security mode %s\n", pairedSSIDInfo.ap_security);
+                bPrivConnectionLost=true;
+                lnfConnectPrivCredentials();
+            }
+#endif //ENABLE_LOST_FOUND
 #ifdef ENABLE_IARM
             notify = true;
             eventId = IARM_BUS_WIFI_MGR_EVENT_onError;
