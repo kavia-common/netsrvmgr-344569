@@ -1401,6 +1401,14 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
                     else
                         LOG_ERR("WiFi interface is NULL");
                 }
+	    }
+            else
+            {
+#ifdef YOCTO_BUILD
+                v_secure_system("systemctl restart pni_controller.service");
+#else
+                system("systemctl restart pni_controller.service");
+#endif
             }
 #endif
 #ifdef ENABLE_LOST_FOUND
