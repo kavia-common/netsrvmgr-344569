@@ -1373,14 +1373,7 @@ IARM_Result_t setConnectivityTestEndpoints(void *arg)
         LOG_ERR("Endpoint size  error %ld", endpoints.size());
         return IARM_RESULT_IPCCORE_FAIL;
     }
-    for (const auto& endpoint : endpoints)
-    {
-        if (endpoint.size() < 3)
-        {
-            LOG_ERR("Endpoint url lenth  error %ld", endpoint.size());
-            return IARM_RESULT_IPCCORE_FAIL;
-        }
-    }
+    /* Set the End Points */
     setEndpoints(endpoints);
     return IARM_RESULT_SUCCESS;
 }

@@ -23,9 +23,7 @@
 
 extern netMgrConfigProps confProp;
 
-static std::vector<std::string> g_endpoints { "http://clients3.google.com/generate_204",
-                                              "http://gstatic.com/generate_204",
-                                              "http://edge-http.microsoft.com/captiveportal/generate_204" };
+static std::vector<std::string> g_endpoints { "http://clients3.google.com/generate_204"};
 
 std::thread monitorThrd;
 std::thread signalThrd;
