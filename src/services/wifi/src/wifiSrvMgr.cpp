@@ -498,6 +498,7 @@ int  WiFiNetworkMgr::Start()
 
     if(wifi_init() == RETURN_OK) {
         LOG_INFO("[%s] Successfully wifi_init() done", MODULE_NAME);
+#ifndef ENABLE_XCAM_SUPPORT
         status = getWpaStatus();
         if(WIFI_CONNECTED == status)
         {
@@ -506,7 +507,7 @@ int  WiFiNetworkMgr::Start()
                 LOG_INFO("[%s] Signalling wifiStatusMonitorThread", MODULE_NAME );
             }
         }
-
+#endif // ENABLE_XCAM_SUPPORT
     } else  {
         LOG_ERR("[%s] Failed in wifi_init(). ", MODULE_NAME);
     }
