@@ -122,7 +122,6 @@ configure_interface()
     ipv6_configure_interface "$1"
     ipv4_configure_interface "$1"
     [ -n "$pid_ll_services" ] && kill "$pid_ll_services"    # kill any previously started instance
-    ip route add 224.0.0.0/4 dev "$MOCA_INTERFACE"
     [ "$PNI_ENABLED" != "true" ] || [ "$CONFIG_DISABLE_CONNECTIVITY_TEST" == "true" ] || [ -f "/tmp/disable_pni_connectivity_test" ] || test_connectivity "$1" 2000 15
 }
 
