@@ -2061,7 +2061,7 @@ bool lastConnectedSSID(WiFiConnectionStatus *ConnParams)
             LOG_TRACE("[%s] SECURITY_MODE_WPA_EAP", MODULE_NAME);
             ConnParams->ssidSession.security_mode=NET_WIFI_SECURITY_WPA2_ENTERPRISE_AES;
         }
-        else if (ConnParams->ssidSession.security_WEPKey != NULL)
+        else if (strlen (ConnParams->ssidSession.security_WEPKey) != 0)
         {
            LOG_TRACE("[%s] security_WEPKey is %s", MODULE_NAME, ConnParams->ssidSession.security_WEPKey );
            if ( strlen(ConnParams->ssidSession.security_WEPKey) == 26 || strlen(ConnParams->ssidSession.security_WEPKey) == 13 ){
