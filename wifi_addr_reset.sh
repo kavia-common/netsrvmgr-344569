@@ -18,11 +18,9 @@ log()
 
 (/bin/busybox kill -STOP $$; /bin/busybox kill -CONT $$)
 
+systemctl stop udhcpc_interface@wlan0.service
+
 log "Flushing Address and routes"
 ip addr flush dev $WIFI_INTERFACE scope global
 ip route flush dev  $WIFI_INTERFACE
 ip route flush cache
-
-
-ip route add 224.0.0.0/4 dev $MOCA_INTERFACE
-
