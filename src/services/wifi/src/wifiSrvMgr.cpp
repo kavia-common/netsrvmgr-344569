@@ -53,12 +53,6 @@
 #ifdef ENABLE_IARM
 static void _irEventHandler(const char *owner, IARM_EventId_t eventId, void *data, size_t len);
 #endif
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-#define WIFI_CHANNEL_UTIL_TIMEOUT 900 /* 15 minutes timeout */
-pthread_cond_t condWifiChannelUtil = PTHREAD_COND_INITIALIZER;
-pthread_mutex_t mutexWifiChannelUtil = PTHREAD_MUTEX_INITIALIZER;
-pthread_t wifiChannelUtilizationMonitorThread;
-#endif /* !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3) */
 #endif /* USE_RDK_WIFI_HAL */
 
 #ifdef ENABLE_LOST_FOUND
@@ -384,9 +378,6 @@ int  WiFiNetworkMgr::Init()
     telemetry_init("wifihal");
 #endif // #ifdef USE_TELEMETRY_2_0
 
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-    monitorWiFiChannelUtilization();
-#endif
     return 0;
 }
 
@@ -418,60 +409,6 @@ bool WiFiNetworkMgr::setWifiEnabled (bool newState)
     }
     return true;
 }
-
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-void *wifiChannelUtilizationStatusThread(void * arg)
-{
-    struct timespec condWifiChannelUtilTimeout;
-    int ret = 0;
-    LOG_INFO("Started wifiChannelUtilizationStatusThread");
-
-    LOG_DBG("***** Monitor activated by signal ***** ");
-    LOG_INFO("Signal received in the wifiChannelUtilizationStatusThread");
-
-    /* Wait for 10 seconds so that device connects to wifi and
-     * we get new wifi survey dump data */
-    sleep(10);
-
-    while (true)
-    {
-        /* Get Wifi channel utilization and log the details */
-        ret = logWifiChannelUtilization();
-
-        if(ret != 0)
-        {
-            LOG_ERR("Failed to get wifi channel utilization");
-	}
-
-        pthread_mutex_lock(&mutexWifiChannelUtil);
-        clock_gettime(CLOCK_MONOTONIC, &condWifiChannelUtilTimeout);
-        condWifiChannelUtilTimeout.tv_sec += WIFI_CHANNEL_UTIL_TIMEOUT;
-        ret = 0;
-        while (ret != ETIMEDOUT) {
-            ret = pthread_cond_timedwait(&condWifiChannelUtil, &mutexWifiChannelUtil, &condWifiChannelUtilTimeout);
-        }
-        pthread_mutex_unlock(&mutexWifiChannelUtil);
-    }
-
-    return NULL;
-}
-
-void WiFiNetworkMgr::monitorWiFiChannelUtilization(void)
-{
-    int ret = 0;
-
-    pthread_condattr_t condWifiChannelUtilAttr;
-    pthread_condattr_init(&condWifiChannelUtilAttr);
-    if (0 != (ret = pthread_condattr_setclock(&condWifiChannelUtilAttr, CLOCK_MONOTONIC)))
-        LOG_ERR("pthread_condattr_setclock returned %d", ret);
-    if (0 != (ret = pthread_cond_init(&condWifiChannelUtil, &condWifiChannelUtilAttr)))
-        LOG_ERR("pthread_cond_init returned %d", ret);
-
-    pthread_attr_t wifiChannelUtilAttr;
-    pthread_attr_init(&wifiChannelUtilAttr);
-    pthread_create(&wifiChannelUtilizationMonitorThread, &wifiChannelUtilAttr, wifiChannelUtilizationStatusThread, NULL);
-}
-#endif // end !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
 #endif // USE_RDK_WIFI_HAL
 
 int  WiFiNetworkMgr::Start()

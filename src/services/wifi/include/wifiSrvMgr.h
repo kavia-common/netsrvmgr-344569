@@ -129,12 +129,6 @@ private:
 #endif // ENABLE_XCAM_SUPPORT
     int removeWifiCredsFromNonSecuredPartition(void);
 
-#ifdef USE_RDK_WIFI_HAL
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-void monitorWiFiChannelUtilization(void);
-#endif
-#endif
-
     static bool m_isenabled;
     static WiFiNetworkMgr* instance;
     static bool instanceIsReady;

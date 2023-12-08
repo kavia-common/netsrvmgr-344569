@@ -560,12 +560,5 @@ void getConnectedSSIDInfo(WiFiConnectedSSIDInfo_t *);
 void getEndPointInfo(WiFi_EndPoint_Diag_Params *);
 bool cancelWPSPairingOperation();
 
-/**
- * @brief This function logs wifi channel utilization
- *
- * @return  Returns zero value if the wifi channel utilization is logged, otherwise it returns non-zero.
- */
-int logWifiChannelUtilization(void);
-
 /** @} */  //END OF GROUP NETSRVMGR_APIS
 #endif /* WIFIHALUTILES_H_ */
