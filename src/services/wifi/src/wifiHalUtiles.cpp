@@ -1305,7 +1305,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
 
     LOG_TRACE("[%s] Enter", MODULE_NAME);
 
-    if ((strcmp(savedWiFiConnList.ssidSession.ssid, "") != 0) && (strcmp(savedWiFiConnList.ssidSession.ssid, ap_SSID) != 0))
+    if (strcmp(savedWiFiConnList.ssidSession.ssid, ap_SSID) != 0)
     {
         sameSSid = false;
     }
