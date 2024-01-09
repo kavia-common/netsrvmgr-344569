@@ -2228,8 +2228,10 @@ bool clearSSID_On_Disconnect_AP()
         LOG_INFO("Releasing wifi interface IP ");
 #ifdef YOCTO_BUILD
         v_secure_system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
+	v_secure_system("/bin/systemctl stop udhcpc_interface@wlan0.service");
 #else
         system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
+	system("/bin/systemctl stop udhcpc_interface@wlan0.service");
 #endif // YOCTO_BUILD
 
 #endif //!defined(XHB1) && !defined(XHC3)
