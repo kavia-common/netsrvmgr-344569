@@ -160,6 +160,7 @@ static NSM_InternetState_t checkCurlResponse(const std::vector<std::string> &end
     std::vector<int> http_responses;
     struct curl_slist *chunk = NULL;
     chunk = curl_slist_append(chunk, "Cache-Control: no-cache, no-store");
+    chunk = curl_slist_append(chunk, "Connection: close");
     for (const auto& endpoint : endpoints)
     {
         CURL *curl_easy_handle = curl_easy_init();
@@ -400,7 +401,7 @@ bool test_connectivity (long timeout_ms)
 NSM_InternetState_t getInternetConnectivityState(char *captive_portal, short ipversion)
 {
     LOG_ENTRY_EXIT;
-    long timeout_ms = 2000; // using timeout = 2s ( < default IARM call timeout of 5s)
+    long timeout_ms = 4000; // using timeout = 2s ( < default IARM call timeout of 5s)
     return checkCurlResponse (get_endpoints(), captive_portal, timeout_ms, ipversion);
 }
 
