@@ -1314,7 +1314,7 @@ IARM_Result_t isConnectedToInternet(void *arg)
 {
     LOG_ENTRY_EXIT;
     IARM_BUS_NetSrvMgr_isConnectedInternet_t *param = (IARM_BUS_NetSrvMgr_isConnectedInternet_t *)arg;
-    long timeout_ms = 4000; // using timeout = 2s ( < default IARM call timeout of 5s)
+    long timeout_ms = TEST_CONNECTIVITY_DEFAULT_TIMEOUT_MS; // using timeout = 2s ( < default IARM call timeout of 5s)
     LOG_INFO("test_connectivity: : BEGIN timeout = %ldms", timeout_ms);
     param->isconnected = testInternetConnectivity(timeout_ms, param->ipversion);
     LOG_INFO("test_connectivity: : %s", param->isconnected ? "PASS" : "FAIL");
@@ -2045,7 +2045,7 @@ bool getPublicIP (IARM_BUS_NetSrvMgr_Iface_StunRequest_t* param)
     char activeInterface[INTERFACE_SIZE];
     short ipversion;
 
-    long timeout_ms = 4000; // using timeout = 2s ( < default IARM call timeout of 5s)
+    long timeout_ms = TEST_CONNECTIVITY_DEFAULT_TIMEOUT_MS; // using timeout = 2s ( < default IARM call timeout of 5s)
     LOG_DBG("BEGIN timeout = %ldms", timeout_ms);
     if(param->ipv6)
         ipversion = NSM_IPRESOLVE_V6;

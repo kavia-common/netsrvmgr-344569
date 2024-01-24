@@ -354,7 +354,7 @@ void startMonitorConnectivity(int interval)
     gMonitorInterval = interval;
     if (gIsMonitorThrdRunning)
     {
-        mtx_monitor.unlock();
+       // mtx_monitor.unlock();
         cv_monitor.notify_one(); //Notify to immediately change to new interval value
     }
     else
@@ -370,7 +370,7 @@ void stopMonitorConnectivity()
     if (gIsMonitorThrdRunning)
     {
         gIsMonitorThrdRunning = false;
-        mtx_monitor.unlock();
+       // mtx_monitor.unlock();
         cv_monitor.notify_one(); //notify to exit
 
         if(monitorThrd.joinable())
@@ -401,7 +401,7 @@ bool test_connectivity (long timeout_ms)
 NSM_InternetState_t getInternetConnectivityState(char *captive_portal, short ipversion)
 {
     LOG_ENTRY_EXIT;
-    long timeout_ms = 4000; // using timeout = 2s ( < default IARM call timeout of 5s)
+    long timeout_ms = TEST_CONNECTIVITY_DEFAULT_TIMEOUT_MS; // using timeout = 2s ( < default IARM call timeout of 5s)
     return checkCurlResponse (get_endpoints(), captive_portal, timeout_ms, ipversion);
 }
 

@@ -21,7 +21,7 @@ int main (int argc, char* argv[])
 
     long timeout_ms, max_tries;
     if (argc < 2 || (timeout_ms = strtol(argv[1], NULL, 10)) <= 0)
-        timeout_ms = 2000; // default to 2s if unspecified / non-positive
+        timeout_ms = TEST_CONNECTIVITY_DEFAULT_TIMEOUT_MS ; // default to 4s if unspecified / non-positive
     if (argc < 3 || (max_tries = strtol(argv[2], NULL, 10)) <= 0)
         max_tries = 1; // default to 1 if unspecified / non-positive
 

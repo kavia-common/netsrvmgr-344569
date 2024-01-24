@@ -13,6 +13,7 @@
 
 #define DEFAULT_MONITOR_THREAD_INTERVAL        5 // 5 sec IARM timeout
 #define DEFAULT_MONITOR_THREAD_ENABLED         0
+#define TEST_CONNECTIVITY_DEFAULT_TIMEOUT_MS   4000
 
 typedef enum _nsm_connectivity_httpcode_t {
     HttpStatus_respose_error                 = 99,
