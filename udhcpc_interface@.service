@@ -4,7 +4,7 @@ Type=oneshot
 RemainAfterExit=yes
 EnvironmentFile=/etc/device.properties
 
-ExecStart=/bin/sh -c "/sbin/udhcpc -i %i -p /tmp/udhcpc.%i.pid -V $DEFAULT_VENDOR -x hostname:$DEFAULT_HOSTNAME -s /etc/netsrvmgr/udhcpc.script;"
+ExecStart=/bin/sh -c "/sbin/udhcpc -i %i -p /tmp/udhcpc.%i.pid -V \"$DEFAULT_VENDOR\" -x hostname:\"$DEFAULT_HOSTNAME\" -s /etc/netsrvmgr/udhcpc.script;"
 
 ExecStop=-/bin/kill -HUP $(/bin/cat /tmp/udhcpc.%i.pid)
 
