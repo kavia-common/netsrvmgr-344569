@@ -1225,6 +1225,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
     const char *connStr = (action == ACTION_ON_CONNECT)?"Connect": "Disconnect";
     static unsigned int switchLnf2Priv=0;
     static unsigned int switchPriv2Lnf=0;
+    static unsigned int no_ssid_err_cnt=0;
     bool retVal = false;
     bool sameSSid = true;
     int radioIndex = 0;
@@ -1482,11 +1483,18 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
         break;
     case WIFI_HAL_ERROR_NOT_FOUND:
         if(connCode_prev_state != connCode) {
+            no_ssid_err_cnt=0;
+            LOG_INFO("[%s] Clearing NO_SSID error count", MODULE_NAME);
+        }
+        no_ssid_err_cnt++;
+        /* If ssid is not listing in scan results, do not throw error immediately. Send error only if its missed in 3 consecutive scan */
+        if (no_ssid_err_cnt == 3) {
 #ifdef ENABLE_IARM
             notify = true;
             LOG_ERR("[%s] Failed in %s with wifiStatusCode %d (i.e., AP not found). ", MODULE_NAME, connStr, connCode);
             eventId = IARM_BUS_WIFI_MGR_EVENT_onError;
             eventData.data.wifiError.code = WIFI_NO_SSID;
+            LOG_ERR("[%s] SSID not found in 3 consecutive scans", MODULE_NAME);
             LOG_ERR("[%s] Notification on 'onError (%d)' with state as \'NO_SSID\'(%d), CurrentState set as %d (DISCONNECTED)", \
                      MODULE_NAME,eventId,  eventData.data.wifiError.code, WIFI_DISCONNECTED);
 #endif
