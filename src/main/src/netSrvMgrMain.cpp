@@ -1198,6 +1198,9 @@ IARM_Result_t getInterfaceList(void *arg)
     std::vector<iface_info> interfaces;
     NetLinkIfc::get_instance()->getInterfaces(interfaces);
     list->size = interfaces.size();
+    std::string interfaceInfo;
+    char flag[15];
+
     if (list->size > (sizeof(list->interfaces)/sizeof(list->interfaces[0])))
     {
         LOG_INFO(" Size of list is larger than allocated size. Size returned = %d", list->size);
@@ -1205,14 +1208,15 @@ IARM_Result_t getInterfaceList(void *arg)
     }
     for (int i = 0; i < list->size; i++)
     {
-        LOG_INFO("Before Copying name=%s, mac=%s, flags=0x%08x",
+        LOG_DBG("Before Copying name=%s, mac=%s, flags=0x%08x",
                 interfaces[i].m_if_name.c_str(), interfaces[i].m_if_macaddr.c_str(), interfaces[i].m_if_flags);
         snprintf(list->interfaces[i].name, sizeof(list->interfaces[i].name), "%s", interfaces[i].m_if_name.c_str());
         snprintf(list->interfaces[i].mac, sizeof(list->interfaces[i].mac), "%s", interfaces[i].m_if_macaddr.c_str());
         list->interfaces[i].flags = interfaces[i].m_if_flags;
-        LOG_INFO("name=%s, mac=%s, flags=0x%08x",
-                list->interfaces[i].name, list->interfaces[i].mac, list->interfaces[i].flags);
+        snprintf(flag, sizeof(flag), "0x%08x" , list->interfaces[i].flags);
+        interfaceInfo += " {" + std::string(list->interfaces[i].name) + " " + std::string(list->interfaces[i].mac) + " " + std::string(flag) + "},";
     }
+    LOG_INFO("%s", interfaceInfo.c_str());
     return IARM_RESULT_SUCCESS;
 }
 
@@ -1543,7 +1547,6 @@ bool setDefaultInterface (const char* interface, bool persist)
 bool isInterfaceEnabled(const char* interface, bool& enabled)
 {
     LOG_ENTRY_EXIT;
-    LOG_INFO("interface = [%s]", interface);
 
     std::string interface_name;
     if (strcmp (interface, "ETHERNET") == 0)
@@ -1894,6 +1897,7 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
     char interface[16] = {0};
     std::string inter;
     std::string gateway;
+    std::string ipDetails;
     char primaryDNSaddr[INET6_ADDRSTRLEN]={0};
     char secondaryDNSaddr[INET6_ADDRSTRLEN]={0};
 
@@ -1979,11 +1983,11 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
     if(NetLinkIfc::get_instance()->getDefaultRoute(is_ipv6, inter, gateway))
     {
         snprintf(param->gateway, sizeof(param->gateway), "%s", gateway.c_str());
-        LOG_INFO("Default Gateway [%s]", param->gateway);
+        ipDetails += "Default Gateway " + std::string(param->gateway) + ", ";
     }
     else
     {
-        LOG_INFO("Default Gateway not present ");
+        ipDetails += "Default Gateway not present ";
         param->errCode = NETWORK_NO_DEFAULT_ROUTE;
     }
 
@@ -1996,21 +2000,21 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
     {
         snprintf(param->dhcp_server, sizeof(param->dhcp_server), "");
     }
-    LOG_INFO("DHCP Server IP Address [%s]", param->dhcp_server);
+    ipDetails += "DHCP Server IP Address " + std::string(param->dhcp_server) + ", ";
 
     /* To get Primary and Secondary DNS */
     if (getDNSip(is_ipv6 ? AF_INET6 : AF_INET,primaryDNSaddr, secondaryDNSaddr))
     {
         STRCPY_S(param->primarydns, sizeof(param->primarydns), primaryDNSaddr);
         STRCPY_S(param->secondarydns, sizeof(param->secondarydns), secondaryDNSaddr);
-        LOG_INFO("Primary DNS %s", param->primarydns);
-        LOG_INFO("Secondary DNS %s", param->secondarydns);
+        ipDetails += "Primary DNS " + std::string(param->primarydns) + ", " + "Secondary DNS " + std::string(param->secondarydns);
     }
     else
     {
-        LOG_INFO("No DNS ip is confiured");
+        ipDetails += "No DNS ip is configured";
         param->errCode = NETWORK_DNS_NOT_CONFIGURED; //DNS file is not present
     }
+    LOG_INFO("%s", ipDetails.c_str());
     return true;
 }
 
