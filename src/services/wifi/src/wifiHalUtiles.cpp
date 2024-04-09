@@ -1488,13 +1488,16 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
         }
         no_ssid_err_cnt++;
         /* If ssid is not listing in scan results, do not throw error immediately. Send error only if its missed in 3 consecutive scan */
-        if (no_ssid_err_cnt == 3) {
+        /* In case of WPS, send error at first occurence itself */
+        if (no_ssid_err_cnt == 3 || ((get_WifiConnectionType() == WIFI_CON_WPS) && (connCode_prev_state != connCode))) {
 #ifdef ENABLE_IARM
             notify = true;
             LOG_ERR("[%s] Failed in %s with wifiStatusCode %d (i.e., AP not found). ", MODULE_NAME, connStr, connCode);
             eventId = IARM_BUS_WIFI_MGR_EVENT_onError;
             eventData.data.wifiError.code = WIFI_NO_SSID;
-            LOG_ERR("[%s] SSID not found in 3 consecutive scans", MODULE_NAME);
+            if (no_ssid_err_cnt == 3) {
+                LOG_ERR("[%s] SSID not found in 3 consecutive scans", MODULE_NAME);
+            }
             LOG_ERR("[%s] Notification on 'onError (%d)' with state as \'NO_SSID\'(%d), CurrentState set as %d (DISCONNECTED)", \
                      MODULE_NAME,eventId,  eventData.data.wifiError.code, WIFI_DISCONNECTED);
 #endif
