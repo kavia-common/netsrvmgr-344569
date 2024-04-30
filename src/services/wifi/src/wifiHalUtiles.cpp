@@ -2171,6 +2171,9 @@ bool clearSSID_On_Disconnect_AP()
 #if !defined(XHB1) && !defined(XHC3)
 
         LOG_INFO("Releasing wifi interface IP ");
+        char* wifi_interface = getenv("WIFI_INTERFACE");
+        NetLinkIfc::get_instance()->deleteinterfaceip(wifi_interface,AF_INET6);
+        NetLinkIfc::get_instance()->deleteinterfaceroutes(wifi_interface,AF_INET6);
 #ifdef YOCTO_BUILD
         v_secure_system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
 	v_secure_system("/bin/systemctl stop udhcpc_interface@wlan0.service");
