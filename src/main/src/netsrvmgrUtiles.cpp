@@ -505,10 +505,11 @@ bool netSrvMgrUtiles::getInterfaceConfig(const char *ifName, const unsigned int 
 #ifdef ENABLE_NLMONITOR
     char macAddress[MAC_ADDR_BUFF_LEN] = {'\0'};
     std::vector<std::string> ipAddr;
+    std::vector<std::string> tmpIPAddrList;
 
     /*to get IP address based on interface and family input parameter */
-    NetLinkIfc::get_instance()->getIpaddr(ifName,family,ipAddr);
-    if(ipAddr.empty())
+    NetLinkIfc::get_instance()->getIpaddr(ifName,family,tmpIPAddrList);
+    if(tmpIPAddrList.empty())
     {
         LOG_ERR("No ipaddress on interface %s", ifName);
         return false;
@@ -518,6 +519,24 @@ bool netSrvMgrUtiles::getInterfaceConfig(const char *ifName, const unsigned int 
        /*to get MAC address based on interface*/
        netSrvMgrUtiles::getMacAddress_IfName(ifName,macAddress);
        std::string macAddrStr(macAddress);
+
+       /* Build something that has SLAAC IP and DHCPv6 IP only */
+       if (AF_INET6 == family)
+       {
+           for (auto const& sIP : tmpIPAddrList)
+           {
+              if(netSrvMgrUtiles::check_global_v6_ula_address(sIP))
+              {
+                 LOG_INFO("skipping ULA V6 IP. ");
+                 continue;
+              }
+              ipAddr.push_back(sIP);
+           }
+       }
+       else
+       {
+          ipAddr = tmpIPAddrList;
+       }
 
        for (auto const& s : ipAddr)
        {
