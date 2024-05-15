@@ -10,7 +10,7 @@ fi
 
 log()
 {
-    echo "$(date '+%Y %b %d %H:%M:%S.%6N') [$THIS_SCRIPT#$$]: ${FUNCNAME[1]}: $*" >> /opt/logs/netsrvmgr.log
+    echo "`/bin/timestamp` [$THIS_SCRIPT#$$]: ${FUNCNAME[1]}: $*" >> /opt/logs/netsrvmgr.log
 }
 
 declare "NW_DHCPv4_$ETHERNET_INTERFACE=udhcpc_interface@eth0.service"
