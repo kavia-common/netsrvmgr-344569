@@ -1,12 +1,13 @@
 # currently, the BindTo is not working
 [Service]
-Type=oneshot
-RemainAfterExit=yes
+Type=forking
+PIDFile=/tmp/udhcpc.%i.pid
 EnvironmentFile=/etc/device.properties
 
 ExecStart=/bin/sh -c "/sbin/udhcpc -i %i -p /tmp/udhcpc.%i.pid -V \"$DEFAULT_VENDOR\" -x hostname:\"$DEFAULT_HOSTNAME\" -s /etc/netsrvmgr/udhcpc.script;"
 
 ExecStop=-/bin/kill -HUP $(/bin/cat /tmp/udhcpc.%i.pid)
+Restart=always
 
 [Unit]
 BindsTo=%i.device
