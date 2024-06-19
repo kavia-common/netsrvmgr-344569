@@ -73,3 +73,11 @@ if RDKWIFIHAL
 noinst_LTLIBRARIES = libwifiservices.la
 libwifiservices_la_SOURCES += src/wifiSrvMgr.cpp src/wifiHalUtiles.cpp
 endif
+
+if CAMERA_DEVICE
+AM_CXXFLAGS += -DCAMERA_DEVICE
+endif
+
+if !CAMERA_DEVICE
+libwifiservices_la_SOURCES += src/APDetailsCollector.cpp
+endif

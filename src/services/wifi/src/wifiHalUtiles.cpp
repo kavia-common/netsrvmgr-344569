@@ -20,6 +20,10 @@
 #include "wifiHalUtiles.h"
 #include "netsrvmgrUtiles.h"
 
+#if !defined(CAMERA_DEVICE)
+#include "APDetailsCollector.h"
+#endif
+
 #include <fstream>
 #if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
 #include <cJSON.h>
@@ -96,16 +100,6 @@ bool bIsStopLNFWhileDisconnected=false;
 bool bSwitch2Private=false;
 bool bPrivConnectionLost=false;
 #define TOTAL_NO_OF_RETRY 5
-#endif
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-int apDetailsBuffLength;
-bool bsignalAPDetailsReady = true;
-pthread_cond_t condAPDetails = PTHREAD_COND_INITIALIZER;
-pthread_mutex_t mutexAPDetails = PTHREAD_MUTEX_INITIALIZER;
-pthread_t apDetailsCollectionThread;
-char deviceModel[MAX_DEVICE_INFO_STRING_LENGTH] = {0};
-char deviceMake[MAX_DEVICE_INFO_STRING_LENGTH] = {0};
-char deviceMACAddr[MAX_DEVICE_INFO_STRING_LENGTH] = {0};
 #endif
 bool bShutdownWifi=false;
 pthread_t wifiStatusMonitorThread;
@@ -984,46 +978,6 @@ bool connect_WpsPin(char *wps_pin)
     }
 }
 
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-void _evtHandler(const char *owner, IARM_EventId_t eventId, void *data, size_t len)
-{
-   LOG_TRACE("[%s] Enter..", MODULE_NAME);
-    if (strcmp(owner, IARM_BUS_SYSMGR_NAME) == 0)
-    {
-        switch(eventId)
-        {
-            case IARM_BUS_SYSMGR_EVENT_XUPNP_DATA_UPDATE:
-            {
-                IARM_Bus_SYSMgr_EventData_t *eventData = (IARM_Bus_SYSMgr_EventData_t*)data;
-                pthread_mutex_lock(&mutexAPDetails);
-                bsignalAPDetailsReady = true;
-                if(0 == pthread_cond_signal(&condAPDetails))
-                {
-                    apDetailsBuffLength = eventData->data.xupnpData.deviceInfoLength;
-                    LOG_INFO("[%s] Signal to fetch the data from upnp  %ld", MODULE_NAME, eventData->data.xupnpData.deviceInfoLength );
-                }
-                pthread_mutex_unlock(&mutexAPDetails);
-                break;
-            }
-        }
-        LOG_TRACE("[%s] Exit...", MODULE_NAME);
-    }
-   return;
-}
-
-void initializeDiscovery(void)
-{
-    IARM_Bus_RegisterEventHandler(IARM_BUS_SYSMGR_NAME,IARM_BUS_SYSMGR_EVENT_XUPNP_DATA_UPDATE, _evtHandler);
-    return;
-}
-
-void shutdownDiscovery(void)
-{
-    IARM_Bus_UnRegisterEventHandler(IARM_BUS_SYSMGR_NAME, IARM_BUS_SYSMGR_EVENT_XUPNP_DATA_UPDATE);
-    return;
-}
-#endif
-
 INT wifi_connect_callback(INT ssidIndex, CHAR *AP_SSID, wifiStatusCode_t *connStatus)
 {
     int ret = RETURN_OK;
@@ -1043,182 +997,6 @@ INT wifi_disconnect_callback(INT ssidIndex, CHAR *AP_SSID, wifiStatusCode_t *con
     LOG_TRACE("[%s] Exit", MODULE_NAME);
     return ret;
 }
-
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-bool parseAPDetails(char *array)
-{
-    guint counter = 0;
-    bool retVal = TRUE;
-    LOG_TRACE("[%s] Enter..", MODULE_NAME);
-
-    if(array)
-    {
-        cJSON *rootJson = cJSON_Parse(array);
-        if(rootJson)
-        {
-            cJSON *deviceFullData = cJSON_GetObjectItem(rootJson, "xmediagateways");
-
-            if(deviceFullData)
-            {
-                guint deviceCount = cJSON_GetArraySize(deviceFullData);
-                LOG_INFO("gateway count in json %d", deviceCount);
-                char *devType, *devModel, *devMake, *devMACAddr;
-
-                for (counter = 0; counter < deviceCount; counter++)
-                {
-                    cJSON *deviceData = cJSON_GetArrayItem(deviceFullData, counter);
-                    devType = devModel = devMake = devMACAddr = NULL;
-
-                    if(deviceData) {
-                        if(cJSON_GetObjectItem(deviceData, "DevType"))
-                            devType = cJSON_GetObjectItem(deviceData, "DevType")->valuestring;
-
-                        if(g_strrstr(g_strstrip(devType),"XB"))
-                        {
-                            LOG_INFO("[%s] Device type  %s Device count %d", MODULE_NAME, devType, counter);
-                            if (cJSON_GetObjectItem(deviceData, "modelClass"))
-                                devModel = cJSON_GetObjectItem(deviceData, "modelClass")->valuestring;
-                            if(cJSON_GetObjectItem(deviceData, "make"))
-                                devMake = cJSON_GetObjectItem(deviceData, "make")->valuestring;
-                            if(cJSON_GetObjectItem(deviceData, "bcastMacAddress"))
-                                devMACAddr = cJSON_GetObjectItem(deviceData, "bcastMacAddress")->valuestring;
-
-                            if(devModel)
-                            {
-                                STRCPY_S(deviceModel, sizeof(deviceModel), devModel);
-                            }
-
-                            if(devMake)
-                            {
-                                STRCPY_S(deviceMake, sizeof(deviceMake), devMake);
-                            }
-
-                            if(devMACAddr)
-                            {
-                                STRCPY_S(deviceMACAddr, sizeof(deviceMACAddr), devMACAddr);
-                            }
-
-                            LOG_INFO("[%s] Device Model: %s Device Make: %s MAC Addr: %s", MODULE_NAME, deviceModel, deviceMake, deviceMACAddr);
-                            break;
-                        }
-                        else
-                        {
-                           LOG_ERR("[%s] not a valid XB device %s", MODULE_NAME, devType);
-                        }
-                    } else {
-                        LOG_ERR("[%s] Failed to get XB details", MODULE_NAME);
-                    }
-                }
-            }
-            else
-            {
-                retVal = FALSE;
-                LOG_INFO("[%s] No AP Details to parse gwcount", MODULE_NAME);
-            }
-            cJSON_Delete(rootJson);
-        }
-        else
-        {
-             retVal = FALSE;
-             LOG_INFO("JSON is empty");
-        }
-    }
-    else
-    {
-        LOG_ERR("[%s] Device list is empty", MODULE_NAME);
-        retVal = FALSE;
-    }
-
-    LOG_TRACE("[%s] Exit", MODULE_NAME);
-    return retVal;
-}
-
-bool getAPDetails(unsigned int msgLength)
-{
-    IARM_Bus_SYSMGR_GetXUPNPDeviceInfo_Param_t *param = NULL;
-    IARM_Result_t ret = IARM_RESULT_SUCCESS;
-    bool returnStatus = FALSE;
-
-    char apDetails[msgLength + 1];
-    memset(&apDetails, 0, sizeof(apDetails));
-
-    LOG_TRACE("[%s] Enter", MODULE_NAME);
-
-    ret = IARM_Malloc(IARM_MEMTYPE_PROCESSLOCAL, sizeof(IARM_Bus_SYSMGR_GetXUPNPDeviceInfo_Param_t) + msgLength + 1, (void**)&param);
-    if(ret == IARM_RESULT_SUCCESS)
-    {
-        param->bufLength = msgLength;
-
-        ret = IARM_Bus_Call(_IARM_XUPNP_NAME,IARM_BUS_XUPNP_API_GetXUPNPDeviceInfo,
-                            (void *)param, sizeof(IARM_Bus_SYSMGR_GetXUPNPDeviceInfo_Param_t) + msgLength + 1);
-
-        if(ret == IARM_RESULT_SUCCESS)
-        {
-            MEMCPY_S(apDetails, msgLength + 1, ((char *)param + sizeof(IARM_Bus_SYSMGR_GetXUPNPDeviceInfo_Param_t)), param->bufLength);
-            apDetails[param->bufLength] = '\0';
-            returnStatus =  TRUE;
-        }
-        else
-        {
-            LOG_ERR("[%s] IARM_BUS_XUPNP_API_GetXUPNPDeviceInfo IARM failed in the fetch ", MODULE_NAME);
-        }
-
-        LOG_TRACE("[%s] apDetails %s", MODULE_NAME, apDetails);
-        IARM_Free(IARM_MEMTYPE_PROCESSLOCAL, param);
-
-        /* Parse the UPnP device information */
-        returnStatus = parseAPDetails(apDetails);
-    }
-    else
-    {
-        LOG_ERR("[%s] IARM_BUS_XUPNP_API_GetXUPNPDeviceInfo , IARM_Malloc Failed ", MODULE_NAME);
-    }
-
-    LOG_TRACE("[%s] Exit", MODULE_NAME);
-    return returnStatus;
-}
-
-void* getAPMakeAndModel(void *arg)
-{
-    bool ret = 0;
-    int msgLength;
-
-    LOG_TRACE("[%s] Enter", MODULE_NAME);
-
-    while (!bShutdownWifi) {
-        pthread_mutex_lock(&mutexAPDetails);
-        while(bsignalAPDetailsReady == false) {
-            pthread_cond_wait(&condAPDetails, &mutexAPDetails);
-        }
-
-        LOG_DBG("[%s] ***** Started fetching device data from upnp msg len = %d  ***** ", MODULE_NAME, apDetailsBuffLength);
-
-        msgLength = apDetailsBuffLength;
-        bsignalAPDetailsReady = false;
-        ret = getAPDetails(msgLength);
-        pthread_mutex_unlock(&mutexAPDetails);
-
-        if(ret && strlen(deviceModel) > 0 && strlen(deviceMake) > 0)
-        {
-            shutdownDiscovery();
-            break;
-        }
-    }
-
-    LOG_TRACE("[%s] Exit", MODULE_NAME);
-    return NULL;
-}
-
-void collectAPDetails(void)
-{
-    pthread_attr_t attr;
-
-    pthread_attr_init(&attr);
-    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-    pthread_create(&apDetailsCollectionThread, &attr, getAPMakeAndModel, NULL);
-    return;
-}
-#endif
 
 void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned short action)
 {
@@ -1385,20 +1163,17 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
 
                 if(!sameSSid)
                 {
-                    memset(&deviceModel, 0, sizeof(deviceModel));
-                    memset(&deviceMake, 0, sizeof(deviceMake));
-                    memset(&deviceMACAddr, 0, sizeof(deviceMACAddr));
-                    collectAPDetails();
-                    initializeDiscovery();
+                    APDetailsCollector::getInstance().initiateAPDetailsCollection();
                 }
 
-                if(!strlen(deviceModel) && !strlen(deviceMake))
+                std::string apMake, apModel, apMacAddr;
+                if (!(APDetailsCollector::getInstance().getAPDetails(apMake, apModel, apMacAddr)))
                 {
                     LOG_INFO("TELEMETRY_WIFI_STATS:%s,%s,%d,%d,%d,%d,%d,%s", stats.sta_SSID, stats.sta_BSSID, (int)stats.sta_PhyRate, (int)stats.sta_Noise, (int)stats.sta_RSSI, (int)stats.sta_LastDataDownlinkRate, (int)stats.sta_LastDataUplinkRate, stats.sta_BAND);
                 }
                 else
                 {
-                    LOG_INFO("TELEMETRY_WIFI_STATS:%s,%s,%d,%d,%d,%d,%d,%s,%s,%s,%s", stats.sta_SSID, stats.sta_BSSID, (int)stats.sta_PhyRate, (int)stats.sta_Noise, (int)stats.sta_RSSI, (int)stats.sta_LastDataDownlinkRate, (int)stats.sta_LastDataUplinkRate, stats.sta_BAND, deviceMake, deviceModel, deviceMACAddr);
+                    LOG_INFO("TELEMETRY_WIFI_STATS:%s,%s,%d,%d,%d,%d,%d,%s,%s,%s,%s", stats.sta_SSID, stats.sta_BSSID, (int)stats.sta_PhyRate, (int)stats.sta_Noise, (int)stats.sta_RSSI, (int)stats.sta_LastDataDownlinkRate, (int)stats.sta_LastDataUplinkRate, stats.sta_BAND, apMake.c_str(), apModel.c_str(), apMacAddr.c_str());
                 }
 #endif // ENABLE_XCAM_SUPPORT, XHC3 and XHB1 not enabled
             }
@@ -2105,9 +1880,10 @@ void *wifiConnStatusThread(void* arg)
             wifi_getStats(radioIndex, &stats);
 
 #if !defined(ENABLE_XCAM_SUPPORT)
-            if((strlen(deviceModel) > 0) && (strlen(deviceMake) > 0))
+            std::string apMake, apModel, apMacAddr;
+            if (APDetailsCollector::getInstance().getAPDetails(apMake, apModel, apMacAddr))
             {
-                LOG_INFO("TELEMETRY_WIFI_STATS:%s,%s,%d,%d,%d,%d,%d,%s,%s,%s,%s", stats.sta_SSID, stats.sta_BSSID, (int)stats.sta_PhyRate, (int)stats.sta_Noise, (int)stats.sta_RSSI, (int)stats.sta_LastDataDownlinkRate, (int)stats.sta_LastDataUplinkRate, stats.sta_BAND, deviceMake, deviceModel, deviceMACAddr);
+                LOG_INFO("TELEMETRY_WIFI_STATS:%s,%s,%d,%d,%d,%d,%d,%s,%s,%s,%s", stats.sta_SSID, stats.sta_BSSID, (int)stats.sta_PhyRate, (int)stats.sta_Noise, (int)stats.sta_RSSI, (int)stats.sta_LastDataDownlinkRate, (int)stats.sta_LastDataUplinkRate, stats.sta_BAND, apMake.c_str(), apModel.c_str(), apMacAddr.c_str());
             }
             else
 #endif
@@ -4381,19 +4157,8 @@ bool shutdownWifi()
     LOG_INFO("[%s] calling pthread_join wifiStatusMonitorThread", MODULE_NAME);
     pthread_join (wifiStatusMonitorThread, NULL);
 
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-    pthread_mutex_lock(&mutexAPDetails);
-    bsignalAPDetailsReady = true;
-    if(0 == pthread_cond_signal(&condAPDetails)) {
-        LOG_INFO("[%s] Signalling apDetailsCollectionThread to exit cond wait", MODULE_NAME);
-    }
-    pthread_mutex_unlock(&mutexAPDetails);
-
-    LOG_INFO("[%s] calling pthread_cancel apDetailsCollectionThread", MODULE_NAME);
-    if ((apDetailsCollectionThread) && (pthread_cancel(apDetailsCollectionThread) == -1 )) {
-        LOG_ERR("[%s] apDetailsCollectionThread cancel failed!", MODULE_NAME);
-        result = false;
-    }
+#if !defined(CAMERA_DEVICE)
+    APDetailsCollector::getInstance().signal();
 #endif
 
 #ifdef ENABLE_LOST_FOUND
@@ -4424,10 +4189,7 @@ bool shutdownWifi()
     wifiStatusLock = PTHREAD_MUTEX_INITIALIZER;
     condGo = PTHREAD_COND_INITIALIZER;
     mutexGo = PTHREAD_MUTEX_INITIALIZER;
-#if !defined(ENABLE_XCAM_SUPPORT) && !defined(XHB1) && !defined(XHC3)
-    condAPDetails = PTHREAD_COND_INITIALIZER;
-    mutexAPDetails = PTHREAD_MUTEX_INITIALIZER;
-#endif
+
     memset(&gSsidList,0,sizeof gSsidList);
     memset(&savedWiFiConnList,0,sizeof savedWiFiConnList);
     memset(&wifiConnData,0,sizeof wifiConnData);

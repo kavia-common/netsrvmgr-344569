@@ -25,6 +25,10 @@
 #include "wifiHalUtiles.h"
 #include "netsrvmgrUtiles.h"
 
+#if !defined(CAMERA_DEVICE)
+#include "APDetailsCollector.h"
+#endif
+
 #ifdef USE_HOSTIF_WIFI_HAL
 #ifdef ENABLE_IARM
 #include "hostIf_tr69ReqHandler.h"
@@ -377,6 +381,10 @@ int  WiFiNetworkMgr::Init()
     wifi_telemetry_callback_register (&wifi_telemetry_ops);
     telemetry_init("wifihal");
 #endif // #ifdef USE_TELEMETRY_2_0
+
+#if !defined(CAMERA_DEVICE)
+    APDetailsCollector::getInstance();
+#endif
 
     return 0;
 }
