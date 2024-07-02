@@ -22,6 +22,7 @@ After= iarmbusd.service mfrmgr.service authservice.service tr69hostif.service ne
 Requires=iarmbusd.service network-online.target
 
 [Service]
+Type=notify
 EnvironmentFile=/etc/device.properties
 ExecStartPre=/bin/sh -c 'if [ -f /opt/secure/wifi/wpa_supplicant.conf ]; then sed -i "/bssid=/d" /opt/secure/wifi/wpa_supplicant.conf; fi'
 ExecStartPre=/bin/sh -c 'if [ -f /opt/secure/wifi/wpa_supplicant.conf ]; then sed -i "s/key_mgmt=OPEN/key_mgmt=NONE/g" /opt/secure/wifi/wpa_supplicant.conf; fi'
