@@ -1988,7 +1988,11 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
     else
     {
         ipDetails += "Default Gateway not present ";
-        param->errCode = NETWORK_NO_DEFAULT_ROUTE;
+        /* Notify no route error only in case of IPV4 */
+        if (false == is_ipv6)
+        {
+            param->errCode = NETWORK_NO_DEFAULT_ROUTE;
+        }
     }
 
     /* To DHCP Server IP */

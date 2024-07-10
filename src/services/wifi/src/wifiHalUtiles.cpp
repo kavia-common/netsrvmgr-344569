@@ -2145,6 +2145,27 @@ void monitor_WiFiStatus()
 }
 
 
+static void clearRoutesAndAddress()
+{
+    char* wifi_interface = getenv("WIFI_INTERFACE");
+
+#ifdef ENABLE_NLMONITOR
+    NetLinkIfc::get_instance()->deleteinterfaceip(wifi_interface,AF_INET6);
+    NetLinkIfc::get_instance()->deleteinterfaceroutes(wifi_interface,AF_INET6);
+#endif // ifdef ENABLE_NLMONITOR
+
+#ifdef YOCTO_BUILD
+    v_secure_system("sysctl -w net.ipv6.conf.%s.disable_ipv6=1", wifi_interface);
+    v_secure_system("sysctl -w net.ipv6.conf.%s.disable_ipv6=0", wifi_interface);
+#else
+    char cmd_buf[45] = {0};
+    sprintf(cmd_buf,"sysctl -w net.ipv6.conf.%s.disable_ipv6=1", wifi_interface);
+    system(cmd_buf);
+    sprintf(cmd_buf,"sysctl -w net.ipv6.conf.%s.disable_ipv6=0", wifi_interface);
+    system(cmd_buf);
+#endif // YOCTO_BUILD
+}
+
 bool clearSSID_On_Disconnect_AP()
 {
     bool ret = true;
@@ -2171,9 +2192,7 @@ bool clearSSID_On_Disconnect_AP()
 #if !defined(XHB1) && !defined(XHC3)
 
         LOG_INFO("Releasing wifi interface IP ");
-        char* wifi_interface = getenv("WIFI_INTERFACE");
-        NetLinkIfc::get_instance()->deleteinterfaceip(wifi_interface,AF_INET6);
-        NetLinkIfc::get_instance()->deleteinterfaceroutes(wifi_interface,AF_INET6);
+        clearRoutesAndAddress();
 #ifdef YOCTO_BUILD
         v_secure_system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
 	v_secure_system("/bin/systemctl stop udhcpc_interface@wlan0.service");
