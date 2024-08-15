@@ -214,6 +214,7 @@ typedef struct _WiFiConnection
     char carootcert[MAX_FILE_PATH_LEN];
     char clientcert[MAX_FILE_PATH_LEN];
     char privatekey[MAX_FILE_PATH_LEN];
+    bool persistSSIDInfo;
 } WiFiConnection;
 
 typedef struct _WiFiConnectionStatus

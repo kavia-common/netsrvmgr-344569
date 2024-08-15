@@ -44,7 +44,6 @@
 #include <stdio.h>
 #endif // ENABLE_XCAM_SUPPORT
 
-#define SAVE_SSID 1
 #define DELAY_LNF_TIMER_COUNT 5  //Each time wait will be 60 seconds
 #ifdef SAFEC_RDKV
 #include "safec_lib.h"
@@ -1107,6 +1106,8 @@ IARM_Result_t WiFiNetworkMgr::connect(void *arg)
     char * carootcert = param->data.connect.carootcert;
     char * clientcert = param->data.connect.clientcert;
     char * privatekey = param->data.connect.privatekey;
+    short privatekey_len = strlen (param->data.connect.privatekey);
+    int saveSSID = param->data.connect.persistSSIDInfo;
 
     LOG_DBG("[%s] Connect with SSID (%s) & Passphrase (%s) security mode (%d)", MODULE_NAME, ssid, pass,securityMode);
     /* If param data receives as Empty, then use the saved SSIDConnection */
@@ -1116,7 +1117,7 @@ IARM_Result_t WiFiNetworkMgr::connect(void *arg)
         {
             /*Now try to connect using saved SSID & PSK */
 #ifdef USE_RDK_WIFI_HAL
-            connect_withSSID(ssidIndex, savedWiFiConnList.ssidSession.ssid, savedWiFiConnList.ssidSession.security_mode, NULL,savedWiFiConnList.ssidSession.passphrase, savedWiFiConnList.ssidSession.passphrase,SAVE_SSID,eapIden,carootcert,clientcert,privatekey,WIFI_CON_MANUAL);
+            connect_withSSID(ssidIndex, savedWiFiConnList.ssidSession.ssid, savedWiFiConnList.ssidSession.security_mode, NULL,savedWiFiConnList.ssidSession.passphrase, savedWiFiConnList.ssidSession.passphrase,saveSSID,eapIden,carootcert,clientcert,privatekey,WIFI_CON_MANUAL);
 #endif
             param->status = true;
         }
@@ -1129,12 +1130,12 @@ IARM_Result_t WiFiNetworkMgr::connect(void *arg)
     /* If param data receives with SSID and Pass, then use these to compare with saved SSIDConnection & connect*/
     else
     {
-        if(ssid_len && pass_len)
+        if((ssid_len && pass_len) || (ssid_len && privatekey_len))
         {
             /*Connect with Saved SSID */
             LOG_DBG("[%s] Received valid SSID (%s) & Passphrase (%s).", MODULE_NAME, ssid, pass);
 #ifdef USE_RDK_WIFI_HAL
-            connect_withSSID(ssidIndex, ssid, securityMode, NULL, pass, pass,SAVE_SSID,eapIden,carootcert,clientcert,privatekey,WIFI_CON_MANUAL);
+            connect_withSSID(ssidIndex, ssid, securityMode, NULL, pass, pass,saveSSID,eapIden,carootcert,clientcert,privatekey,WIFI_CON_MANUAL);
 #endif
             param->status = true;
         }
@@ -1143,7 +1144,7 @@ IARM_Result_t WiFiNetworkMgr::connect(void *arg)
         {
             LOG_DBG("[%s] Received valid SSID (%s) with Empty Passphrase.", MODULE_NAME, ssid);
 #ifdef USE_RDK_WIFI_HAL
-            connect_withSSID(ssidIndex, ssid, securityMode, NULL,savedWiFiConnList.ssidSession.passphrase , savedWiFiConnList.ssidSession.passphrase,SAVE_SSID,eapIden,carootcert,clientcert,privatekey,WIFI_CON_MANUAL);
+            connect_withSSID(ssidIndex, ssid, securityMode, NULL,savedWiFiConnList.ssidSession.passphrase , savedWiFiConnList.ssidSession.passphrase,saveSSID,eapIden,carootcert,clientcert,privatekey,WIFI_CON_MANUAL);
 #endif
             param->status = true;
         }

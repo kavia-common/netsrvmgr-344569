@@ -467,7 +467,9 @@ static void WIFI_MGR_API_connect()
         STRCPY_S (param.data.connect.ssid, sizeof(param.data.connect.ssid), ssid.c_str());
         STRCPY_S (param.data.connect.passphrase, sizeof(param.data.connect.passphrase), passphrase.c_str());
         param.data.connect.security_mode=(SsidSecurity)securitymode;
-	printf("\n ssid = %s  passphrase = %s  security mode = %d",param.data.connect.ssid,param.data.connect.passphrase,param.data.connect.security_mode);
+        param.data.connect.persistSSIDInfo = true;
+
+        printf("\n ssid = %s  passphrase = %s  security mode = %d",param.data.connect.ssid,param.data.connect.passphrase,param.data.connect.security_mode);
     }
     else {
         printf( "\nNot selected any ssid & passphrase. so, connect\n" );
