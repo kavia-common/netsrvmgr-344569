@@ -1124,10 +1124,10 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
 #endif
             }
 #endif
-#ifdef ENABLE_LOST_FOUND
             memset(&wifiConnData, '\0', sizeof(wifiConnData));
             strncpy(wifiConnData.ssid, ap_SSID, sizeof(wifiConnData.ssid));
             wifiConnData.ssid[SSID_SIZE-1] = '\0';
+#ifdef ENABLE_LOST_FOUND
             if (! laf_is_lnfssid(ap_SSID))
             {
                 logMilestone("PWIFI_CONNECTED");
