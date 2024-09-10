@@ -102,6 +102,13 @@ case "$1" in
             HOSTNAME=`hostname`
             echo "127.0.0.1 $HOSTNAME" >> /etc/hosts
             echo "::1 $HOSTNAME" >> /etc/hosts
+
+            # dnsmasq restart required to avoid inconsistencies with dns when waking up from
+            # deep sleep. This delay is added to make sure that dns entries are present in file
+            # well before restart
+            sleep 0.2
+            echo "`date +"%Y %b %d %T.%6N"` :  udhcpc : Restarting dnsmasq" >> /opt/logs/netsrvmgr.log
+            systemctl restart dnsmasq
                 ;;
         request)
         if [ -f /lib/rdk/logMilestone.sh ]; then
