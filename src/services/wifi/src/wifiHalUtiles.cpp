@@ -1408,6 +1408,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
         break;
     /* the connection failed due to invalid credentials */
     case WIFI_HAL_ERROR_INVALID_CREDENTIALS:
+        if(connCode_prev_state != connCode) {
             LOG_ERR("[%s] Failed due to Invalid Credentials. (%d). ", MODULE_NAME, connCode );
             set_WiFiStatusCode(WIFI_DISCONNECTED);
 #ifdef ENABLE_LOST_FOUND
@@ -1425,6 +1426,7 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
                      MODULE_NAME,eventId,  eventData.data.wifiError.code);
 #endif
             LOG_INFO("TELEMETRY_WIFI_CONNECTION_STATUS:DISCONNECTED,WIFI_HAL_ERROR_INVALID_CREDENTIALS");
+        }
         break;
     /* the connection failed due to authentication failure */
     case WIFI_HAL_ERROR_AUTH_FAILED:
