@@ -155,6 +155,11 @@ static bool getPublicIP(IARM_BUS_NetSrvMgr_Iface_StunRequest_t *param);
 std::string gDhcpServerIP;
 static bool getDhcpServerIP();
 
+#ifdef ENABLE_NLMONITOR
+static char macAddress[MAC_ADDR_BUFF_LEN] = {'\0'};
+static bool updateMacAddress = true;
+#endif
+
 void NetworkMgr_SignalHandler (int sigNum)
 {
     LOG_ERR("Received signal %d", sigNum);
@@ -1200,6 +1205,7 @@ IARM_Result_t getInterfaceList(void *arg)
     list->size = interfaces.size();
     std::string interfaceInfo;
     char flag[15];
+    char* wifi_interface = getenv("WIFI_INTERFACE");
 
     if (list->size > (sizeof(list->interfaces)/sizeof(list->interfaces[0])))
     {
@@ -1210,6 +1216,40 @@ IARM_Result_t getInterfaceList(void *arg)
     {
         LOG_DBG("Before Copying name=%s, mac=%s, flags=0x%08x",
                 interfaces[i].m_if_name.c_str(), interfaces[i].m_if_macaddr.c_str(), interfaces[i].m_if_flags);
+
+        if(!strcmp(wifi_interface, interfaces[i].m_if_name.c_str()))
+        {
+            char macAddr[MAC_ADDR_BUFF_LEN] = {'\0'};
+            snprintf(macAddr, MAC_ADDR_BUFF_LEN, "%s", interfaces[i].m_if_macaddr.c_str());
+
+            if(!strcmp(macAddr, "NULL"))
+            {
+                if(strlen(macAddress) > 0)
+                {
+                    interfaces[i].m_if_macaddr = macAddress;
+                    LOG_INFO("Using cached mac address:%s", macAddress);
+                }
+                else
+                {
+                    netSrvMgrUtiles::getMacAddress_IfName(wifi_interface, macAddress);
+                    /* Convert the MAC address to lower case */
+                    for (int j = 0; j < strlen(macAddress); j++)
+                    {
+                        macAddress[j] = tolower(macAddress[j]);
+                    }
+                    interfaces[i].m_if_macaddr = macAddress;
+
+                    LOG_INFO("Using mac address:%s from ioctl", macAddress);
+                }
+            }
+            else if(updateMacAddress)
+            {
+                snprintf(macAddress, MAC_ADDR_BUFF_LEN, "%s", interfaces[i].m_if_macaddr.c_str());
+                LOG_INFO("Using mac address:%s from nlmonitor for caching", macAddress);
+                updateMacAddress = false;
+            }
+        }
+
         snprintf(list->interfaces[i].name, sizeof(list->interfaces[i].name), "%s", interfaces[i].m_if_name.c_str());
         snprintf(list->interfaces[i].mac, sizeof(list->interfaces[i].mac), "%s", interfaces[i].m_if_macaddr.c_str());
         list->interfaces[i].flags = interfaces[i].m_if_flags;
