@@ -80,4 +80,5 @@ endif
 
 if !CAMERA_DEVICE
 libwifiservices_la_SOURCES += src/APDetailsCollector.cpp
+libwifiservices_la_SOURCES += src/WifiChannelUtilizationMonitor.cpp
 endif

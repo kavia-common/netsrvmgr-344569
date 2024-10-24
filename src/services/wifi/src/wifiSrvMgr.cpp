@@ -27,6 +27,7 @@
 
 #if !defined(CAMERA_DEVICE)
 #include "APDetailsCollector.h"
+#include "WifiChannelUtilizationMonitor.h"
 #endif
 
 #ifdef USE_HOSTIF_WIFI_HAL
@@ -383,6 +384,7 @@ int  WiFiNetworkMgr::Init()
 
 #if !defined(CAMERA_DEVICE)
     APDetailsCollector::getInstance();
+    WifiChannelUtilizationMonitor::getInstance();
 #endif
 
     return 0;
@@ -416,6 +418,7 @@ bool WiFiNetworkMgr::setWifiEnabled (bool newState)
     }
     return true;
 }
+
 #endif // USE_RDK_WIFI_HAL
 
 int  WiFiNetworkMgr::Start()
