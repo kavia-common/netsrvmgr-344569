@@ -1940,6 +1940,8 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
     std::string ipDetails;
     char primaryDNSaddr[INET6_ADDRSTRLEN]={0};
     char secondaryDNSaddr[INET6_ADDRSTRLEN]={0};
+    std::string ipaddress;
+    std::string netmask;
 
     const char* RFC_MANUALIP_ENABLE = "Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.Network.ManualIPSettings.Enable";
     if (isFeatureEnabled(RFC_MANUALIP_ENABLE) == false)
@@ -1986,7 +1988,7 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
     /*To get ipaddress based on interface and family input paramter*/
     if (strcasecmp (param->ipversion, "IPV6") == 0)
     {
-        if(!netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET6, param->ipaddress, param->netmask))
+        if (!netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET6, ipaddress, netmask))
         {
             LOG_ERR("stb ipv6 ipaddress not found");
             param->errCode = NETWORK_IPADDRESS_NOTFOUND;
@@ -1996,18 +1998,18 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
     else if (strcasecmp (param->ipversion, "IPV4") == 0)
     {
         is_ipv6=false;
-        if(!netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET, param->ipaddress, param->netmask))
+        if (!netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET, ipaddress, netmask))
         {
             LOG_ERR("stb ipv4 ipaddress not found.");
             param->errCode = NETWORK_IPADDRESS_NOTFOUND;
             return true;
         }
     }
-    else if (netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET6, param->ipaddress, param->netmask))
+    else if (netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET6, ipaddress, netmask))
     {
         STRCPY_S(param->ipversion, sizeof(param->ipversion), "IPV6");
     }
-    else if (netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET, param->ipaddress, param->netmask))
+    else if (netSrvMgrUtiles::getInterfaceConfig(interface, AF_INET, ipaddress, netmask))
     {
         STRCPY_S(param->ipversion, sizeof(param->ipversion), "IPV4");
         is_ipv6=false;
@@ -2018,9 +2020,14 @@ bool getIPSettings(IARM_BUS_NetSrvMgr_Iface_Settings_t *param)
         param->errCode = NETWORK_IPADDRESS_NOTFOUND;
         return true;
     }
+    STRCPY_S(param->ipaddress, sizeof(param->ipaddress), ipaddress.c_str());
+    STRCPY_S(param->netmask, sizeof(param->netmask), netmask.c_str());
+
+    ipDetails += "IP Address " + std::string(param->ipaddress) + ", ";
+    ipDetails += "Netmask " + std::string(param->netmask) + ", ";
 
     /* ipv4/ ipv6 default route depends  on is_ipv6 flag */
-    if(NetLinkIfc::get_instance()->getDefaultRoute(is_ipv6, inter, gateway))
+    if (NetLinkIfc::get_instance()->getDefaultRoute(is_ipv6, inter, gateway))
     {
         snprintf(param->gateway, sizeof(param->gateway), "%s", gateway.c_str());
         ipDetails += "Default Gateway " + std::string(param->gateway) + ", ";

@@ -49,6 +49,7 @@
 #include "NetworkMgrMain.h"
 #include "netsrvmgrUtiles.h"
 #include <string.h>
+#include <sstream>
 #include <errno.h>
 #include "netsrvmgrIarm.h"
 #ifdef ENABLE_NLMONITOR
@@ -498,74 +499,148 @@ bool writeKeyFile (const char* filename, GKeyFile* keyFile)
     g_free (contents);
     return ret;
 }
+/*
+* @brief                    Gets the netmask for IPv4 address.
+* @param[in] prefixLen      Prefix length.
+* @param[out] netmask       Netmask.
+* @return                   Returns true if successfull, false otherwise.
+*/
+bool getIPv4Netmask(const int prefixLen, std::string& netmask)
+{
+    char buffer[INET_ADDRSTRLEN] = {0};
 
-bool netSrvMgrUtiles::getInterfaceConfig(const char *ifName, const unsigned int family, char *interfaceIp, char *netMask)
+    if (prefixLen < 0 || prefixLen > 32)
+        return false; //Invalid Prefix length
+
+    uint32_t ipv4Netmask = htonl(0xFFFFFFFF << (32 - prefixLen));
+    if (inet_ntop(AF_INET, &ipv4Netmask, buffer, sizeof(buffer)) == NULL)
+        return false;
+
+    netmask = buffer;
+    return true;
+}
+
+/*
+* @brief                    Gets the netmask for IPv6 address.
+* @param[in] prefixLen      Prefix length.
+* @param[out] netmask       Netmask.
+* @return                   Returns true if successfull, false otherwise.
+*/
+bool getIPv6Netmask(const int prefixLen, std::string& netmask)
+{
+    char buffer[INET6_ADDRSTRLEN] = {0};
+    uint8_t ipv6Netmask[16] = {0};
+
+    if (prefixLen < 0 || prefixLen > 128)
+        return false; //Invalid Prefix length
+
+    for (int i = 0; i < (prefixLen / 8); ++i)
+        ipv6Netmask[i] = 0xFF;
+
+    if ((prefixLen % 8) != 0)
+        ipv6Netmask[prefixLen / 8] = (0xFF << (8 - (prefixLen % 8)));
+
+    if (inet_ntop(AF_INET6, &ipv6Netmask, buffer, sizeof(buffer)) == NULL)
+        return false;
+
+    netmask = buffer;
+    return true;
+}
+
+/*
+* @brief                    Gets netmask for provided IP address family and prefix length.
+* @param[in]  ipFamily      IP address family, either AF_INET (2) or AF_INET6 (10).
+* @param[in]  prefixLen     Prefix length of network address.
+* @param[out] netmask       Netmask for the provided IP address family and prefix length.
+* @return                   Returns true if successfull, false otherwise.
+*/
+bool getNetmask(int ipFamily, const int prefixLen, std::string& netmask)
+{
+    LOG_DBG("Address family : %d, Prefix_length : %d, ", ipFamily, prefixLen);
+
+    if (ipFamily == AF_INET)
+        return getIPv4Netmask(prefixLen, netmask);
+    else if (ipFamily == AF_INET6)
+        return getIPv6Netmask(prefixLen, netmask);
+
+    return false;
+}
+
+/*
+* @brief               Gets netmask for provided IP address.
+* @param[in]  ipFamily IP address family, either AF_INET (2) or AF_INET6 (10).
+* @param[in]  ip       IP address, either IPv4 or IPv6, in the form <ip_addr>/<prefix_len>
+* @param[out] netmask  Netmask for the provided IP address.
+* @return              Returns true if successfull, false otherwise.
+* example              192.168.0.101/24 -> 255.255.255.0
+* example              2601:9c0:f80:67c0:3ae7:c0ff:febc:779e/64 -> ffff:ffff:ffff:ffff::
+*/
+bool getNetmask(int ipFamily, const std::string& ip, std::string& netmask)
+{
+    size_t pos = ip.find('/');
+
+    int prefixLength;
+    if (pos != std::string::npos)
+    {
+        std::stringstream ss(ip.substr(pos + 1));
+        ss >> prefixLength;
+    }
+    else
+        prefixLength = (ipFamily == AF_INET) ? 32 : 128;
+
+    return getNetmask(ipFamily, prefixLength, netmask);
+}
+
+bool netSrvMgrUtiles::getInterfaceConfig(const char *ifName, const unsigned int family, std::string& interfaceIp, std::string& netmask)
 {
     LOG_ENTRY_EXIT;
 #ifdef ENABLE_NLMONITOR
     char macAddress[MAC_ADDR_BUFF_LEN] = {'\0'};
     std::vector<std::string> ipAddr;
-    std::vector<std::string> tmpIPAddrList;
+    std::string ip;
 
     /*to get IP address based on interface and family input parameter */
-    NetLinkIfc::get_instance()->getIpaddr(ifName,family,tmpIPAddrList);
-    if(tmpIPAddrList.empty())
+    NetLinkIfc::get_instance()->getIpaddr(ifName, family, ipAddr);
+    if (ipAddr.empty())
     {
         LOG_ERR("No ipaddress on interface %s", ifName);
         return false;
     }
-    else
+    /*to get MAC address based on interface*/
+    netSrvMgrUtiles::getMacAddress_IfName(ifName, macAddress);
+    std::string macAddrStr(macAddress);
+
+    for (auto const& s : ipAddr)
     {
-       /*to get MAC address based on interface*/
-       netSrvMgrUtiles::getMacAddress_IfName(ifName,macAddress);
-       std::string macAddrStr(macAddress);
-
-       /* Build something that has SLAAC IP and DHCPv6 IP only */
-       if (AF_INET6 == family)
-       {
-           for (auto const& sIP : tmpIPAddrList)
-           {
-              if(netSrvMgrUtiles::check_global_v6_ula_address(sIP))
-              {
-                 LOG_INFO("skipping ULA V6 IP. ");
-                 continue;
-              }
-              ipAddr.push_back(sIP);
-           }
-       }
-       else
-       {
-          ipAddr = tmpIPAddrList;
-       }
-
-       for (auto const& s : ipAddr)
-       {
-          if(netSrvMgrUtiles::check_global_v6_ula_address(s))
-          {
-             LOG_INFO("skipping ULA V6 IP. ");
-             continue;
-          }
-          if(((ipAddr.size()) > 1) && (netSrvMgrUtiles::check_global_v6_based_macaddress(s,macAddrStr)))
-          {
-             LOG_INFO("skipping ip addr %s since it is based on mac %s", s.c_str(), macAddrStr.c_str());
-             continue;
-          }
-          std::string tempStr = s.substr(0, s.find("/", 0)); //remove /64 in ip  2601:a40:300:164:aa11:fcff:fefd:1e8d/64
-          if (chk_ipaddr_linklocal(tempStr.c_str(),family))
-          {
-             LOG_INFO("skipping link local ip");
-             continue;
-          }
-          if (family == AF_INET && isIPv4AddressScopeDocumentation(tempStr))
-          {
-             LOG_INFO("skipping reserved ip %s", tempStr.c_str());
-             continue;
-          }
-          STRCPY_S(interfaceIp, INET6_ADDRSTRLEN, tempStr.c_str());
-       }
+        if (AF_INET6 == family && netSrvMgrUtiles::check_global_v6_ula_address(s))
+        {
+            LOG_INFO("skipping ULA V6 IP. ");
+            continue;
+        }
+        if (AF_INET6 == family && (ipAddr.size() > 1) && netSrvMgrUtiles::check_global_v6_based_macaddress(s, macAddrStr))
+        {
+            LOG_INFO("skipping ip addr %s since it is based on mac %s", s.c_str(), macAddrStr.c_str());
+            continue;
+        }
+        std::string tempStr = s.substr(0, s.find("/", 0)); //remove /64 in ip  2601:a40:300:164:aa11:fcff:fefd:1e8d/64
+        if (chk_ipaddr_linklocal(tempStr.c_str(), family))
+        {
+            LOG_INFO("skipping link local ip");
+            continue;
+        }
+        if (family == AF_INET && isIPv4AddressScopeDocumentation(tempStr))
+        {
+            LOG_INFO("skipping reserved ip %s", tempStr.c_str());
+            continue;
+        }
+        interfaceIp = std::move(tempStr);
+        ip = s;
     }
     /* To get Net Mask */
-    netSrvMgrUtiles::getNetMask_IfName(ifName,family,netMask);
+    if (!getNetmask(family, ip, netmask))
+        LOG_ERR("Failed to get netmask");
+    else
+        LOG_DBG("Interface IP address: %s, Netmask: %s", ip.c_str(), netmask.c_str());
 #else
     LOG_ERR("ENABLE_NLMONITOR not set");
 #endif
@@ -800,45 +875,6 @@ bool netSrvMgrUtiles::getCommandOutput(const char *command, char *output_buffer,
 #else    
     pclose(file);
 #endif    
-    return ret;
-}
-bool netSrvMgrUtiles::getNetMask_IfName(const char *ifName_in,const unsigned int family, char *netMask_out)
-{
-    LOG_ENTRY_EXIT;
-    struct ifreq ifr;
-    struct sockaddr_in *ipaddr;
-    bool ret = false;
-    int sock;
-    char address[INET6_ADDRSTRLEN]={0};
-
-    sock = socket(AF_INET, SOCK_DGRAM, 0);
-    if (sock > 0)
-    {
-        ifr.ifr_addr.sa_family = family;
-
-        strncpy(ifr.ifr_name, ifName_in, IFNAMSIZ-1);
-
-        /* To get Net Mask */
-        if (ioctl(sock, SIOCGIFNETMASK, &ifr) != -1)
-        {
-            ipaddr = (struct sockaddr_in *)&ifr.ifr_netmask;
-            if (inet_ntop(family, &ipaddr->sin_addr, address, sizeof(address)) != NULL)
-            {
-                STRCPY_S(netMask_out, INET6_ADDRSTRLEN, address);
-                LOG_INFO("Netmask %s", netMask_out);
-                ret = true;
-            }
-        }
-        else
-        {
-            LOG_ERR("Failed in ioctl() with  \'%s\'..", strerror (errno) );
-        }
-        close(sock);
-     }
-     else
-     {
-         LOG_ERR("Failed to create socket() with \'%d\' return as \'%s\'.", sock, strerror (errno) );
-     }
     return ret;
 }
 

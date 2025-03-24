@@ -160,7 +160,7 @@ bool getSTBip(char *stbip,bool *isIpv6);
  *
  * @return  Returns true if successfully gets the IP details, Otherwise returns false.
  */
-bool getInterfaceConfig(const char *ifName, const unsigned int family, char *interfaceIp, char *netMask);
+bool getInterfaceConfig(const char *ifName, const unsigned int family, std::string& interfaceIp, std::string& netmask);
 
 /**
  * @brief This function is used to get Interface IP address and on which interface.
@@ -240,16 +240,6 @@ bool check_global_v6_ula_address(std::string ipv6Addr);
  * @return  Returns true if it gets the command's output successfully, Otherwise false.
  */
 bool getCommandOutput(const char *command, char *output_buffer, size_t output_buffer_size);
-
-/**
- * @brief This function is used to get the NetMask address for the provided interface.
- *
- * @param[in] ifName_in    Indicates the interface name which the netMask is required.
- * @param[out] netMask_out Indicates the netMask address of ifname_in interface name.
- *
- * @return  Returns true if successfully gets the NetMask address of interface provided or else false.
- */
-bool getNetMask_IfName(const char *ifName_in, const unsigned int, char *netMask_out);
 
 /**
  * @brief This function checks if the input ipv4 address is a unicast address reserved for documentation.

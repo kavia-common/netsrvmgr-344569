@@ -478,13 +478,18 @@ void client::create_udp_socket(int inet_family)
   setsockopt(soc, IPPROTO_IP, IP_PKTINFO, &optval, sizeof(int));
   #endif
 
+  std::string ipaddress;
+  std::string netmask;
+
   if (!m_interface.empty()) {
     int ret;
     IARM_BUS_NetSrvMgr_Iface_Settings_t param;
-    if (!netSrvMgrUtiles::getInterfaceConfig(m_interface.c_str(), inet_family, param.ipaddress, param.netmask)) {
+    if (!netSrvMgrUtiles::getInterfaceConfig(m_interface.c_str(), inet_family, ipaddress, netmask)) {
       LOG_ERR("stb %d ipaddress not found.", inet_family);
       return;
     }
+    strncpy(param.ipaddress, ipaddress.c_str(), sizeof(param.ipaddress) - 1);
+    strncpy(param.netmask, netmask.c_str(), sizeof(param.netmask) - 1);
 
     verbose("interface:%s, ipaddres:%s, netmask:%s\n", m_interface.c_str(), param.ipaddress, param.netmask);
     struct sockaddr_in serv_addr;
