@@ -21,6 +21,7 @@
 #include "wifiSrvMgr.h"
 #include "NetworkMgrMain.h"
 #include "wifiSrvMgrIarmIf.h"
+#include "netsrvmgrIarm.h"
 #include "NetworkMedium.h"
 #include "wifiHalUtiles.h"
 #include "netsrvmgrUtiles.h"
@@ -58,6 +59,10 @@
 static void _irEventHandler(const char *owner, IARM_EventId_t eventId, void *data, size_t len);
 #endif
 #endif /* USE_RDK_WIFI_HAL */
+
+#ifdef ENABLE_IARM
+static void _interfaceEventHandler(const char *owner, IARM_EventId_t eventId, void *data, size_t len);
+#endif
 
 #ifdef ENABLE_LOST_FOUND
 extern bool bDeviceActivated;
@@ -346,6 +351,7 @@ int  WiFiNetworkMgr::Init()
     /* Front Panel Event Listner  */
     IARM_Bus_RegisterEventHandler(IARM_BUS_IRMGR_NAME, IARM_BUS_IRMGR_EVENT_IRKEY, _irEventHandler);
 #endif
+    IARM_Bus_RegisterEventHandler(IARM_BUS_NM_SRV_MGR_NAME, IARM_BUS_NETWORK_MANAGER_EVENT_INTERFACE_ENABLED_STATUS, _interfaceEventHandler);
     /* Notification RPC:*/
     IARM_Bus_RegisterEvent(IARM_BUS_WIFI_MGR_EVENT_MAX);
 #endif // #ifdef ENABLE_IARM
@@ -421,6 +427,146 @@ bool WiFiNetworkMgr::setWifiEnabled (bool newState)
 
 #endif // USE_RDK_WIFI_HAL
 
+class MonitorWifiInterface
+{
+
+public:
+    static MonitorWifiInterface& getInstance()
+    {
+        static MonitorWifiInterface instance;
+        return instance;
+    }
+    MonitorWifiInterface(const MonitorWifiInterface&) = delete;
+    void operator=(const MonitorWifiInterface&) = delete;
+
+    void notifyWifiInterfaceUp()
+    {
+        LOG_ENTRY_EXIT;
+        pthread_mutex_lock(&mutex_wifi_init);
+        pthread_cond_signal(&cond_wifi_init);
+        pthread_mutex_unlock(&mutex_wifi_init);
+        return;
+    }
+
+    void createWifiInterfaceMonitor()
+    {
+        int rc;
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+        pthread_t monitor_wifi_interface_thread;
+        if (0 != (rc = pthread_create(&monitor_wifi_interface_thread, &attr, &monitorWifiInterfaceThread, this)))
+            LOG_ERR("pthread_create returned %d", rc);
+    }
+
+private:
+    static void* monitorWifiInterfaceThread(void* arg)
+    {
+        ((MonitorWifiInterface*) arg)->monitorWifiInterfaceThread();
+        return NULL;
+    }
+
+    void monitorWifiInterfaceThread()
+    {
+        LOG_ENTRY_EXIT;
+        bool enabled;
+        struct timespec timeout;
+        bool timedout = true;
+        WiFiStatusCode_t status = WIFI_DISCONNECTED;
+
+        while (true)
+        {
+#ifndef ENABLE_XCAM_SUPPORT
+            if (isInterfaceEnabled("WIFI", enabled) && enabled)
+#endif // ENABLE_XCAM_SUPPORT
+            {
+              if(wifi_init() == RETURN_OK) {
+                  LOG_INFO("[%s] Successfully wifi_init() done", MODULE_NAME);
+#ifndef ENABLE_XCAM_SUPPORT
+                  status = getWpaStatus();
+                  if(WIFI_CONNECTED == status)
+                  {
+                      set_WiFiStatusCode(status);
+                      if(0 == pthread_cond_signal(&condGo)) {
+                          LOG_INFO("[%s] Signalling wifiStatusMonitorThread", MODULE_NAME );
+                      }
+                  }
+                  break;
+#endif // ENABLE_XCAM_SUPPORT
+               } else  {
+                   LOG_ERR("[%s] Failed in wifi_init(). ", MODULE_NAME);
+               }
+            }
+            if (timedout)
+            {
+                clock_gettime(CLOCK_MONOTONIC, &timeout);
+                timeout.tv_sec += WIFI_INTERFACE_CHECK_INTERVAL_SECONDS;
+                timedout = false;
+            }
+            pthread_mutex_lock(&mutex_wifi_init);
+            if (ETIMEDOUT == pthread_cond_timedwait (&cond_wifi_init, &mutex_wifi_init, &timeout))
+            {
+                LOG_INFO("Timed out, check if interface is up");
+                timedout = true;
+            }
+            pthread_mutex_unlock(&mutex_wifi_init);
+       }
+       LOG_INFO("[%s] wifi init done in monitorWifiInterfaceThread", MODULE_NAME);
+    }
+
+    MonitorWifiInterface()
+    {
+        LOG_ENTRY_EXIT;
+        int rc;
+        pthread_mutex_init(&mutex_wifi_init, NULL);
+        pthread_condattr_t condattr;
+        pthread_condattr_init(&condattr);
+        if (0 != (rc = pthread_condattr_setclock(&condattr, CLOCK_MONOTONIC)))
+            LOG_ERR("pthread_condattr_setclock returned %d", rc);
+        if (0 != (rc = pthread_cond_init(&cond_wifi_init, &condattr)))
+            LOG_ERR("pthread_cond_init returned %d", rc);
+
+    }
+
+    ~MonitorWifiInterface()
+    {
+        LOG_ENTRY_EXIT;
+        pthread_cond_destroy(&cond_wifi_init);
+        pthread_mutex_destroy(&mutex_wifi_init);
+    }
+
+    static const int WIFI_INTERFACE_CHECK_INTERVAL_SECONDS = 600; //10min
+    pthread_mutex_t mutex_wifi_init;
+    pthread_cond_t cond_wifi_init;
+};
+
+#ifdef ENABLE_IARM
+static void _interfaceEventHandler(const char *owner, IARM_EventId_t eventId, void *data, size_t len)
+{
+    LOG_TRACE("[%s] Enter", MODULE_NAME);
+    if (strcmp(owner, IARM_BUS_NM_SRV_MGR_NAME)  == 0) {
+        switch (eventId) {
+        case IARM_BUS_NETWORK_MANAGER_EVENT_INTERFACE_ENABLED_STATUS:
+        {
+            std::string interface;
+            IARM_BUS_NetSrvMgr_Iface_EventInterfaceConnectionStatus_t *e = (IARM_BUS_NetSrvMgr_Iface_EventInterfaceConnectionStatus_t*) data;
+            interface = e->interface;
+            if((interface == "wlan0") && (e->status == true))
+            {
+                LOG_INFO("[%s] wifi interface is up, notify wifi interface monitor thread", MODULE_NAME);
+                MonitorWifiInterface::getInstance().notifyWifiInterfaceUp();
+            }
+        }
+        break;
+        default:
+            break;
+        }
+    }
+    LOG_TRACE("[%s] Exit", MODULE_NAME );
+    return;
+}
+#endif
+
 int  WiFiNetworkMgr::Start()
 {
     LOG_ENTRY_EXIT;
@@ -457,6 +603,7 @@ int  WiFiNetworkMgr::Start()
 #endif // ENABLE_XCAM_SUPPORT
     } else  {
         LOG_ERR("[%s] Failed in wifi_init(). ", MODULE_NAME);
+        MonitorWifiInterface::getInstance().createWifiInterfaceMonitor();
     }
 
     getHALVersion();
