@@ -32,16 +32,13 @@ case "$1" in
                 grep -vE "# $interface\$" $RESOLV_CONF > $TMPFILE
                 cat $TMPFILE > $RESOLV_CONF
                 rm -f $TMPFILE
-
-                if [ -x /usr/sbin/avahi-autoipd ]; then
-                    /usr/sbin/avahi-autoipd -c $interface && /usr/sbin/avahi-autoipd -k $interface
-                fi
                 ;;
 
         leasefail)
                 if [ -x /usr/sbin/avahi-autoipd ]; then
                     /usr/sbin/avahi-autoipd -c $interface || /usr/sbin/avahi-autoipd -wD $interface --no-chroot
                 fi
+
                 if [ -f /lib/rdk/logMilestone.sh ]; then
                     sh /lib/rdk/logMilestone.sh "RECV_DHCP_RESPONSE_LEASEFAIL"
                 fi
@@ -60,7 +57,9 @@ case "$1" in
                     /usr/sbin/avahi-autoipd -c $interface && /usr/sbin/avahi-autoipd -k $interface
                 fi
 
+                # Set IP Settings
                 /sbin/ifconfig $interface $ip $BROADCAST $NETMASK
+
                 # Delete the default route before assigning the ip address to avoid route del failures
                 # with new ip address
                 if [ -n "$router" ] ; then
@@ -104,18 +103,19 @@ case "$1" in
                 echo "::1 $HOSTNAME" >> /etc/hosts
                 ;;
         request)
-        if [ -f /lib/rdk/logMilestone.sh ]; then
-           sh /lib/rdk/logMilestone.sh "SEND_DHCP_REQUEST"
-        fi
+                if [ -f /lib/rdk/logMilestone.sh ]; then
+                   sh /lib/rdk/logMilestone.sh "SEND_DHCP_REQUEST"
+                fi
                 ;;
 
         reply)
-        if [ -f /lib/rdk/logMilestone.sh ]; then
-           sh /lib/rdk/logMilestone.sh "RECV_DHCP_RESPONSE"
-        fi
+                if [ -f /lib/rdk/logMilestone.sh ]; then
+                   sh /lib/rdk/logMilestone.sh "RECV_DHCP_RESPONSE"
+                fi
                 ;;
 
 
 esac
 
 exit 0
+
