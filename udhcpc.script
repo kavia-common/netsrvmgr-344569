@@ -60,12 +60,20 @@ case "$1" in
                     /usr/sbin/avahi-autoipd -c $interface && /usr/sbin/avahi-autoipd -k $interface
                 fi
 
-        # Delete the default route before assigning the ip address to avoid route del failures 
-        # with new ip address
+                # Delete the default route before assigning the ip address to avoid route del failures
+                # with new ip address
                 if [ -n "$router" ] ; then
                         echo "`/bin/timestamp` : udhcpc : deleting existing router details" >> /opt/logs/netsrvmgr.log
                         while route del default gw 0.0.0.0 dev $interface 2> /dev/null; do
                                 :
+                        done
+                fi
+                if [ -n "$router" ] ; then
+                        metric=0
+                        for i in $router ; do
+                                echo "`/bin/timestamp` : udhcpc : adding new router details" >> /opt/logs/netsrvmgr.log
+                                echo "route add default gw $i dev $interface $METRIC_STRING"
+                                route add default gw $i dev $interface $METRIC_STRING
                         done
                 fi
 
@@ -80,35 +88,21 @@ case "$1" in
                 fi
 
                 /sbin/ifconfig $interface $ip $BROADCAST $NETMASK
-                if [ -n "$router" ] ; then
-                        metric=0
-                        for i in $router ; do
-                                echo "`/bin/timestamp` : udhcpc : adding new router details" >> /opt/logs/netsrvmgr.log
-                                echo "route add default gw $i dev $interface $METRIC_STRING"
-                                route add default gw $i dev $interface $METRIC_STRING
-                        done
-                fi
+
                 echo -n > $TMP_RESOLV_CONF
-            [ -n "$domain" ] && echo search $domain >> $TMP_RESOLV_CONF
-            for i in $dns ; do
-               echo "`/bin/timestamp` : udhcpc : adding dns $i" >> /opt/logs/netsrvmgr.log
-               echo nameserver $i >> $TMP_RESOLV_CONF
-            done
+                [ -n "$domain" ] && echo search $domain >> $TMP_RESOLV_CONF
+                for i in $dns ; do
+                   echo "`/bin/timestamp` : udhcpc : adding dns $i" >> /opt/logs/netsrvmgr.log
+                   echo nameserver $i >> $TMP_RESOLV_CONF
+                done
 
-            if [ "x$dns" != "x" ];then
-                cp $TMP_RESOLV_CONF $UDHCPC_RESOLV_CONF
-            fi
+                if [ "x$dns" != "x" ];then
+                    cp $TMP_RESOLV_CONF $UDHCPC_RESOLV_CONF
+                fi
 
-            HOSTNAME=`hostname`
-            echo "127.0.0.1 $HOSTNAME" >> /etc/hosts
-            echo "::1 $HOSTNAME" >> /etc/hosts
-
-            # dnsmasq restart required to avoid inconsistencies with dns when waking up from
-            # deep sleep. This delay is added to make sure that dns entries are present in file
-            # well before restart
-            sleep 0.2
-            echo "`date +"%Y %b %d %T.%6N"` :  udhcpc : Restarting dnsmasq" >> /opt/logs/netsrvmgr.log
-            systemctl restart dnsmasq
+                HOSTNAME=`hostname`
+                echo "127.0.0.1 $HOSTNAME" >> /etc/hosts
+                echo "::1 $HOSTNAME" >> /etc/hosts
                 ;;
         request)
         if [ -f /lib/rdk/logMilestone.sh ]; then
