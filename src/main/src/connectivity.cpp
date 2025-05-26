@@ -12,6 +12,7 @@
 #include <thread>
 #include <mutex>
 #include <condition_variable>
+#include <map>
 
 #include "libIBus.h"
 #include "libIARM.h"
@@ -20,8 +21,17 @@
 #include "netsrvmgrIarm.h"
 #include "connectivity.h"
 #include "logging.h"
+#include "rdk_logger_milestone.h"
 
 extern netMgrConfigProps confProp;
+
+std::map<NSM_InternetState_t, const char*> InternetStateNames = {
+    {NO_INTERNET, "NO_INTERNET"},
+    {LIMITED_INTERNET, "LIMITED_INTERNET"},
+    {CAPTIVE_PORTAL, "CAPTIVE_PORTAL"},
+    {FULLY_CONNECTED, "FULLY_CONNECTED"}
+};
+
 
 static std::vector<std::string> g_endpoints { "http://clients3.google.com/generate_204"};
 
@@ -125,7 +135,12 @@ static NSM_InternetState_t checkResponseCode(const std::vector<int> &responses)
             InternetConnectionState = NO_INTERNET;
     }
 
-    LOG_DBG ("Response code  = <%d> internet connection state = <%d>", http_response_code, InternetConnectionState);
+    std::string error_str = "UNKNOWN";
+    if (InternetStateNames.find(InternetConnectionState) != InternetStateNames.end())
+    {
+      error_str = InternetStateNames[InternetConnectionState];
+    }
+    LOG_DBG ("Response code  = <%d> internet connection state = <%d> , State Description = <%s>", http_response_code, InternetConnectionState,error_str);
 
     return InternetConnectionState;
 }
@@ -276,12 +291,34 @@ static NSM_InternetState_t checkCurlResponse(const std::vector<std::string> &end
 void sendInternetStateChangeEvent()
 {
     LOG_ENTRY_EXIT;
+    static bool internetReadyNotified = false;
+
     NSM_InternetState_t currentInternetState = getInternetConnectivityState(NULL, 0);
+    NSM_InternetState_t previousState = static_cast<NSM_InternetState_t> (gPrevInternetState.load());
     LOG_DBG("Prev Internet State %d to CurrentInternetState %d", gPrevInternetState.load(), currentInternetState);
+    std::string preverr_str = "UNKNOWN";
+    std::string curr_str = "UNKNOWN";
+    if (InternetStateNames.find(previousState) != InternetStateNames.end())
+    {
+      preverr_str = InternetStateNames[previousState];
+    }
+  
+    if (InternetStateNames.find(currentInternetState) != InternetStateNames.end())
+    {
+      curr_str = InternetStateNames[currentInternetState];
+    }
+  
     if(currentInternetState != gPrevInternetState)
     {
         LOG_INFO("Internet connection changed form %d to %d ", gPrevInternetState.load(), currentInternetState);
+        LOG_INFO("Internet connection changed form %s to %s ", preverr_str, curr_str);
         gPrevInternetState = currentInternetState;
+
+        if (currentInternetState == FULLY_CONNECTED && !internetReadyNotified) {
+            logMilestone("INTERNET_FULLY_CONNECTED");
+            internetReadyNotified = true;
+        }
+ 
         if (IARM_RESULT_SUCCESS != IARM_Bus_BroadcastEvent(IARM_BUS_NM_SRV_MGR_NAME, (IARM_EventId_t)IARM_BUS_NETWORK_MANAGER_EVENT_INTERNET_CONNECTION_CHANGED, (void *)&currentInternetState, sizeof(currentInternetState)))
         {
             LOG_ERR("IARM_Bus_BroadcastEvent Error !");
