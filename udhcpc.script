@@ -60,6 +60,7 @@ case "$1" in
                     /usr/sbin/avahi-autoipd -c $interface && /usr/sbin/avahi-autoipd -k $interface
                 fi
 
+                /sbin/ifconfig $interface $ip $BROADCAST $NETMASK
                 # Delete the default route before assigning the ip address to avoid route del failures
                 # with new ip address
                 if [ -n "$router" ] ; then
@@ -86,8 +87,6 @@ case "$1" in
                         echo  $serverid > /tmp/tmp.dhcp.server.ip
                         mv /tmp/tmp.dhcp.server.ip /tmp/netsrvmgr.dhcp.server.ip
                 fi
-
-                /sbin/ifconfig $interface $ip $BROADCAST $NETMASK
 
                 echo -n > $TMP_RESOLV_CONF
                 [ -n "$domain" ] && echo search $domain >> $TMP_RESOLV_CONF
