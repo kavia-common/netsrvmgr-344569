@@ -1088,34 +1088,6 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
             /* one condition variable is signaled */
 #ifndef ENABLE_XCAM_SUPPORT
             LOG_INFO("[%s] Trigger DHCP lease for new connection", MODULE_NAME);
-            if (access("/opt/persistent/ip.wifi.0", F_OK ) != 0)
-            {
-                const char* interface = getenv("WIFI_INTERFACE");
-#if !defined(XHB1) && !defined(XHC3)
-                if (!sameSSid)
-                {
-                    LOG_INFO("TELEMETRY_WIFI_CONNECTION_STATUS:wifi_addr_reset.sh");
-#ifdef YOCTO_BUILD
-                    v_secure_system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
-#else
-                    system("/bin/sh /lib/rdk/wifi_addr_reset.sh");
-#endif
-                    if (interface != NULL)
-                        netSrvMgrUtiles::triggerDhcpReleaseAndRenew(interface);
-                    else
-                        LOG_ERR("WiFi interface is NULL");
-                }
-                else
-#endif
-                {
-                    LOG_INFO( "TELEMETRY_WIFI_CONNECTION_STATUS:triggerDhcpRenew");
-                    if (interface != NULL)
-                        netSrvMgrUtiles::triggerDhcpRenew(interface);
-                    else
-                        LOG_ERR("WiFi interface is NULL");
-                }
-	    }
-            else
             {
 #ifdef YOCTO_BUILD
                 v_secure_system("systemctl restart pni_controller.service");
@@ -1233,8 +1205,11 @@ void wifi_status_action (wifiStatusCode_t connCode, char *ap_SSID, unsigned shor
             eventId = IARM_BUS_WIFI_MGR_EVENT_onWIFIStateChanged;
             eventData.data.wifiStateChange.state = WIFI_DISCONNECTED;
             LOG_DBG("[%s] Notification on 'onWIFIStateChanged' with state as \'DISCONNECTED\'(%d).", MODULE_NAME, WIFI_DISCONNECTED);
+            LOG_INFO("TELEMETRY_WIFI_CONNECTION_STATUS:DISCONNECTED,WIFI_DISCONNECTED");
+            LOG_INFO("Releasing wifi interface IP On wifi Disconnection");
+            v_secure_system("ip addr flush dev wlan0 scope global");
+            v_secure_system("sysctl -w net.ipv6.conf.wlan0.disable_ipv6=1");
 #endif
-	        LOG_INFO("TELEMETRY_WIFI_CONNECTION_STATUS:DISCONNECTED,WIFI_DISCONNECTED");
         }
         break;
     case WIFI_HAL_CONNECTING:

@@ -60,8 +60,6 @@ case "$1" in
                 # Set IP Settings
                 /sbin/ifconfig $interface $ip $BROADCAST $NETMASK
 
-                # Delete the default route before assigning the ip address to avoid route del failures
-                # with new ip address
                 if [ -n "$router" ] ; then
                         echo "`/bin/timestamp` : udhcpc : deleting existing router details" >> /opt/logs/netsrvmgr.log
                         while route del default gw 0.0.0.0 dev $interface 2> /dev/null; do
@@ -113,8 +111,6 @@ case "$1" in
                    sh /lib/rdk/logMilestone.sh "RECV_DHCP_RESPONSE"
                 fi
                 ;;
-
-
 esac
 
 exit 0

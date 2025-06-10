@@ -27,7 +27,15 @@ ipv4_configure_dhcpip()
 {
     DHCPv4_SERVICE=NW_DHCPv4_$1
     log "$1: systemctl start ${!DHCPv4_SERVICE}"
-    systemctl start "${!DHCPv4_SERVICE}"
+    # We manually clear the IP Address for wifi; so need restart.
+    # Whereas for Ethernet, we do full deconfigure when disconnected.
+    # So the service wont be running. So just start is good enough.
+    # We take this different approach to handle the pni_restart thats triggered by the Network-Reset (set wifi ON when it is already ON)
+    if [ "$1" == "$WIFI_INTERFACE" ]; then
+        systemctl restart "${!DHCPv4_SERVICE}"
+    elif [ "$1" == "$ETHERNET_INTERFACE" ]; then
+        systemctl start "${!DHCPv4_SERVICE}"
+    fi
 }
 
 ipv4_configure_manualip()
